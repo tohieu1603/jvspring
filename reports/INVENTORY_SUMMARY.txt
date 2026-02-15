@@ -1,0 +1,417 @@
+================================================================================
+MICROSERVICES PLATFORM - FILE INVENTORY SUMMARY (2026-01-15)
+================================================================================
+
+PROJECT STRUCTURE:
+  Location: /Users/admin/HieuTo/Base/microservices-platform/
+  Java Version: 17 (parent) / 21 (auth-service)
+  Build System: Maven (multi-module)
+  Spring Boot: 3.3.5 (parent), 3.5.8-SNAPSHOT (auth-service)
+
+================================================================================
+1. JAVA SOURCE FILES (130+ classes)
+================================================================================
+
+EUREKA SERVER (8761):
+  - EurekaServerApplication.java - entry point
+  - SecurityConfig.java - basic auth config
+
+API GATEWAY (8080):
+  - ApiGatewayApplication.java - entry point
+  - filter/JwtAuthenticationFilter.java - JWT validation
+  - filter/LoggingFilter.java - request/response logging
+  - util/JwtUtil.java - token extraction & validation
+  - controller/FallbackController.java - circuit breaker fallback
+  - config/OpenApiConfig.java - swagger aggregation
+
+AUTH SERVICE (8081 HTTP, 9091 gRPC):
+  
+  EXCEPTION HANDLING (8 classes):
+    - AuthException.java
+    - InvalidCredentialsException.java
+    - UserAlreadyExistsException.java
+    - UserNotFoundException.java
+    - InvalidTokenException.java
+    - TokenExpiredException.java
+    - ErrorResponse.java
+    - GlobalExceptionHandler.java
+  
+  DOMAIN LAYER:
+    - domain/repository/*.java (4 interfaces)
+      UserRepository, RoleRepository, PermissionRepository, RefreshTokenRepository
+    - domain/service/TokenDomainService.java - token lifecycle
+    - domain/event/DomainEvent.java - event marker
+    - domain/event/DomainEventPublisher.java - event publisher contract
+  
+  APPLICATION LAYER (CQRS):
+    Commands (4): RegisterUserCommand, LoginCommand, RefreshTokenCommand, LogoutCommand
+    Command Handlers (4): corresponding handlers
+    Queries (5): GetUserByIdQuery, GetUserByUsernameQuery, CheckPermissionQuery, 
+                 CheckRoleQuery, ValidateTokenQuery
+    Query Handlers (5): corresponding handlers
+    Services (2): AuthenticationApplicationService, UserQueryApplicationService
+    DTOs (2): AuthResponseDTO, UserDTO
+    Common (5): Command, CommandHandler, Query, QueryHandler, ValidationException
+    Events (1): UserEventHandler.java
+  
+  INFRASTRUCTURE LAYER:
+    Security (3 classes):
+      - JwtTokenProvider.java - JWT generation/validation (HMAC-SHA-512)
+      - BCryptPasswordEncoderAdapter.java - password hashing
+      - CustomUserDetailsService.java - Spring Security integration
+    
+    Persistence - Entities (4):
+      - UserJpaEntity.java
+      - RoleJpaEntity.java
+      - PermissionJpaEntity.java
+      - RefreshTokenJpaEntity.java
+    
+    Persistence - Repositories (3):
+      - UserJpaRepository.java
+      - RoleJpaRepository.java
+      - RefreshTokenJpaRepository.java
+    
+    Persistence - Adapters (4):
+      - UserRepositoryImpl.java
+      - RoleRepositoryImpl.java
+      - PermissionRepositoryImpl.java
+      - RefreshTokenRepositoryImpl.java
+    
+    Persistence - Mappers (1):
+      - UserMapper.java (MapStruct)
+    
+    Events (1):
+      - SpringDomainEventPublisher.java
+  
+  INTERFACES/REST:
+    - AuthenticationController.java - REST endpoints
+    - dto/ApiResponse.java
+    - dto/RegisterRequest.java
+    - dto/LoginRequest.java
+    - dto/RefreshTokenRequest.java
+  
+  CONFIGURATION (5 classes):
+    - SecurityConfig.java
+    - DomainServiceConfig.java
+    - AsyncConfig.java
+    - DataInitializer.java
+    - OpenApiConfig.java
+  
+  TESTS (1):
+    - AuthServiceApplicationTests.java
+
+COMMON LIBRARY:
+  Exception Handling (4 classes):
+    - ErrorCode.java, BusinessException.java, ErrorResponse.java, GlobalExceptionHandler.java
+  Logging (2 classes):
+    - Loggable.java, LoggingAspect.java
+  Performance Monitoring (2 classes):
+    - MonitorPerformance.java, PerformanceMonitorAspect.java
+  DTOs (2 classes):
+    - ApiResponse.java, PageResponse.java
+
+GENERATED PROTOBUF CLASSES (50+ in target/):
+  - AuthServiceGrpc.java
+  - *Request.java, *Response.java message classes
+  - *OrBuilder.java builder classes
+
+================================================================================
+2. CONFIGURATION FILES
+================================================================================
+
+POM CONFIGURATION:
+  /pom.xml                                  - parent pom
+  /eureka-server/pom.xml
+  /api-gateway/pom.xml
+  /auth-service/pom.xml
+  /common-lib/pom.xml
+
+APPLICATION CONFIGURATION (YAML):
+  /eureka-server/src/main/resources/application.yml        (port: 8761)
+  /api-gateway/src/main/resources/application.yml          (port: 8080)
+  /auth-service/src/main/resources/application.yml         (port: 8081)
+
+INFRASTRUCTURE:
+  /docker-compose.yml                       (5 services + network)
+  /GATEWAY_GUIDE.md                         (complete API documentation)
+
+================================================================================
+3. DOCKER FILES & INFRASTRUCTURE
+================================================================================
+
+DOCKER COMPOSE SERVICES:
+  - auth-db: PostgreSQL 15 (5432)
+  - user-db: PostgreSQL 15 (5433)
+  - product-db: PostgreSQL 15 (5434)
+  - redis: Redis 7 (6379)
+  - pgadmin: PgAdmin (5050)
+  Network: microservices-network
+
+DATABASES:
+  Tables: users, roles, permissions, user_roles, role_permissions, refresh_tokens
+  Storage: H2 (dev), PostgreSQL (prod)
+
+================================================================================
+4. SECURITY-RELATED CODE
+================================================================================
+
+AUTHENTICATION:
+  - JwtTokenProvider.java: HMAC-SHA-512 signing, token generation & validation
+  - BCryptPasswordEncoderAdapter.java: password encoding
+  - CustomUserDetailsService.java: Spring Security UserDetailsService
+
+AUTHORIZATION:
+  - JwtAuthenticationFilter.java: gateway-level JWT validation
+  - SecurityConfig.java (auth-service): Spring Security configuration
+  - @PreAuthorize annotations on controllers
+  - Role-based access control (RBAC)
+
+TOKEN MANAGEMENT:
+  - Access token: 1 hour expiration
+  - Refresh token: 7 days expiration
+  - Refresh token storage in database
+  - Token validation on every protected request
+
+DATA PROTECTION:
+  - Password hashing: BCrypt
+  - In-transit: Bearer token in Authorization header
+  - Database: encrypted password fields
+
+================================================================================
+5. API ENDPOINTS & CONTROLLERS
+================================================================================
+
+REST CONTROLLER - AuthenticationController:
+  POST   /api/auth/register              - register user
+  POST   /api/auth/login                 - authenticate
+  POST   /api/auth/refresh               - refresh token
+  POST   /api/auth/logout                - logout (revoke refresh token)
+  GET    /api/auth/validate?token=...    - validate token
+  GET    /api/auth/user/{userId}         - get user by ID (protected)
+  GET    /api/auth/user?username=...     - get user by username (protected)
+  GET    /api/auth/check-permission      - check permission (protected)
+  GET    /api/auth/check-role            - check role (protected)
+
+GATEWAY ROUTES:
+  Public: register, login, refresh, validate, /products/public/**, /users/public/**
+  Protected: /users/**, /products/**, /auth/user/**, /auth/check-**
+  Swagger: /swagger-ui.html, /v3/api-docs, /auth-service/v3/api-docs
+
+GRPC SERVICE - AuthService (port 9091):
+  - ValidateToken(ValidateTokenRequest) → ValidateTokenResponse
+  - GetUserById(GetUserByIdRequest) → UserResponse
+  - GetUserByUsername(GetUserByUsernameRequest) → UserResponse
+  - CheckPermission(CheckPermissionRequest) → CheckPermissionResponse
+  - CheckRole(CheckRoleRequest) → CheckRoleResponse
+
+================================================================================
+6. DATABASE ENTITIES & REPOSITORIES
+================================================================================
+
+ENTITIES:
+  UserJpaEntity: id, username, email, password, firstName, lastName, enabled,
+                 accountNonExpired, accountNonLocked, credentialsNonExpired,
+                 lastLogin, roles (M2M), createdAt, updatedAt
+  
+  RoleJpaEntity: id, name, description, permissions (M2M), createdAt, updatedAt
+  
+  PermissionJpaEntity: id, name, resource, action, description
+  
+  RefreshTokenJpaEntity: id, token, userId (FK), expiryDate, createdAt
+
+REPOSITORIES (Domain Contracts):
+  - UserRepository.java
+  - RoleRepository.java
+  - PermissionRepository.java
+  - RefreshTokenRepository.java
+
+JPA REPOSITORIES (Data Access):
+  - UserJpaRepository extends JpaRepository
+  - RoleJpaRepository extends JpaRepository
+  - RefreshTokenJpaRepository extends JpaRepository
+
+REPOSITORY IMPLEMENTATIONS (Adapters):
+  - UserRepositoryImpl: implements UserRepository using UserJpaRepository
+  - RoleRepositoryImpl: implements RoleRepository using RoleJpaRepository
+  - PermissionRepositoryImpl: implements PermissionRepository
+  - RefreshTokenRepositoryImpl: implements RefreshTokenRepository
+
+MAPPERS:
+  - UserMapper (MapStruct): UserJpaEntity ↔ User domain model
+
+================================================================================
+7. SERVICE LAYER CLASSES
+================================================================================
+
+APPLICATION SERVICES:
+  - AuthenticationApplicationService: orchestrates register, login, refresh, logout
+  - UserQueryApplicationService: orchestrates all user queries
+
+COMMAND HANDLERS:
+  - RegisterUserCommandHandler
+  - LoginCommandHandler
+  - RefreshTokenCommandHandler
+  - LogoutCommandHandler
+
+QUERY HANDLERS:
+  - GetUserByIdQueryHandler
+  - GetUserByUsernameQueryHandler
+  - CheckPermissionQueryHandler
+  - CheckRoleQueryHandler
+  - ValidateTokenQueryHandler
+
+DOMAIN SERVICES:
+  - TokenDomainService: token lifecycle management
+
+INFRASTRUCTURE SERVICES:
+  - JwtTokenProvider: token generation, validation, claims extraction
+  - CustomUserDetailsService: Spring Security integration
+  - SpringDomainEventPublisher: event publishing
+
+================================================================================
+8. EXCEPTION HANDLING
+================================================================================
+
+EXCEPTION HIERARCHY:
+  AuthException (base)
+    ├─ InvalidCredentialsException
+    ├─ UserAlreadyExistsException
+    ├─ UserNotFoundException
+    ├─ InvalidTokenException
+    └─ TokenExpiredException
+
+ERROR HANDLING:
+  - GlobalExceptionHandler: @ControllerAdvice for REST exception mapping
+  - ErrorResponse: standardized error DTO
+  - ErrorCode: enum for error classification
+  - Proper HTTP status codes (400, 401, 404, 409, 500)
+
+================================================================================
+9. DEPENDENCIES - KEY LIBRARIES
+================================================================================
+
+SPRING FRAMEWORK:
+  - spring-boot-starter-parent: 3.3.5 (parent), 3.5.8-SNAPSHOT (auth)
+  - spring-cloud-dependencies: 2023.0.3
+  - spring-boot-starter-web, data-jpa, security, validation, actuator
+  - spring-cloud-starter-gateway, eureka-client, eureka-server
+  - spring-cloud-starter-circuitbreaker-reactor-resilience4j
+  - spring-boot-starter-data-redis-reactive
+
+AUTHENTICATION & SECURITY:
+  - jjwt (io.jsonwebtoken): 0.12.6
+  - spring-security, spring-security-test
+  - bcrypt (via Spring Security)
+
+GRPC & PROTOBUF:
+  - grpc: 1.70.0 (parent), 1.74.0 (auth)
+  - protobuf: 4.29.2 (parent), 4.31.1 (auth)
+  - spring-grpc-spring-boot-starter: 3.1.0.RELEASE (parent), 0.11.0 (auth)
+  - protobuf-maven-plugin: 0.6.1 (parent), 3.8.0 (auth)
+
+API & DOCUMENTATION:
+  - springdoc-openapi-starter: 2.6.0 (parent), 2.7.0 (auth), 2.6.0 (gateway)
+  - Swagger UI integration
+
+UTILITIES:
+  - mapstruct: 1.6.3
+  - lombok: edge-SNAPSHOT
+  - logstash-logback-encoder: 8.0
+  - micrometer: 1.14.2
+
+DATABASES:
+  - h2: in-memory (runtime)
+  - postgresql: JDBC driver (runtime)
+
+================================================================================
+10. PORTS & NETWORK
+================================================================================
+
+HTTP SERVICES:
+  Port 8080  - API Gateway (main entry point)
+  Port 8081  - Auth Service (REST API)
+  Port 8761  - Eureka Server (service registry)
+
+GRPC:
+  Port 9091  - Auth Service gRPC endpoint
+
+DATABASES:
+  Port 5432  - PostgreSQL (auth_db)
+  Port 5433  - PostgreSQL (user_db)
+  Port 5434  - PostgreSQL (product_db)
+
+INFRASTRUCTURE:
+  Port 6379  - Redis (caching, rate limiting)
+  Port 5050  - PgAdmin (database UI)
+
+DEV TOOLS:
+  Port 8081/h2-console - H2 in-memory database UI
+
+================================================================================
+11. PROTO FILES (gRPC Service Contracts)
+================================================================================
+
+COMMON PROTO:
+  /common-lib/src/main/proto/auth.proto
+  /common-lib/src/main/proto/user.proto
+  /common-lib/src/main/proto/product.proto
+
+SERVICE PROTO:
+  /auth-service/src/main/proto/auth_service.proto (detailed service definition)
+
+GENERATED CODE:
+  target/generated-sources/protobuf/com/example/auth_service/grpc/
+  - AuthServiceGrpc.java (50+ generated message classes)
+
+================================================================================
+12. ARCHITECTURAL PATTERNS
+================================================================================
+
+1. Hexagonal Architecture (Ports & Adapters)
+2. Layered Architecture (Presentation → Application → Domain → Infrastructure)
+3. CQRS (Command Query Responsibility Segregation)
+4. Repository Pattern (domain contracts + JPA adapters)
+5. Aggregate Pattern (User as root aggregate)
+6. DTO Pattern (application & REST DTOs)
+7. Mapper Pattern (MapStruct)
+8. Event-Driven Architecture (DomainEvents)
+9. Facade Pattern (Application services)
+10. Filter Pattern (Gateway filters)
+11. Circuit Breaker Pattern (Resilience4J)
+12. Service Discovery Pattern (Eureka)
+
+================================================================================
+13. DESIGN PRINCIPLES
+================================================================================
+
+- Clean Code: clear naming, single responsibility
+- Separation of Concerns: layered architecture
+- Dependency Inversion: repositories as contracts
+- Open/Closed: extensible through events
+- Domain-Driven Design: rich domain model
+- API-First: gRPC + REST contracts
+- Scalability: stateless services, external token storage
+- Security: JWT, BCrypt, RBAC, Spring Security
+
+================================================================================
+14. REPORT LOCATION
+================================================================================
+
+Detailed Inventory Report:
+  /Users/admin/HieuTo/Base/microservices-platform/reports/scout-260115-codebase-inventory.md
+  
+  This comprehensive 927-line document includes:
+  - Detailed class-by-class documentation
+  - Configuration parameters
+  - Database schema
+  - API endpoint mapping
+  - Security architecture
+  - Dependency tree
+  - File structure tree
+  - Execution commands
+  - Design pattern analysis
+  - Architectural flow diagrams
+
+================================================================================
+Generated: 2026-01-15
+================================================================================

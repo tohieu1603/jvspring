@@ -1,0 +1,94 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.example.auth_service.grpc";
+option java_outer_classname = "AuthServiceProto";
+
+package auth;
+
+// Auth Service Definition
+service AuthService {
+  // Validate JWT token
+  rpc ValidateToken (ValidateTokenRequest) returns (ValidateTokenResponse);
+
+  // Get user details by ID
+  rpc GetUserById (GetUserByIdRequest) returns (UserResponse);
+
+  // Get user by username
+  rpc GetUserByUsername (GetUserByUsernameRequest) returns (UserResponse);
+
+  // Check if user has permission
+  rpc CheckPermission (CheckPermissionRequest) returns (CheckPermissionResponse);
+
+  // Check if user has role
+  rpc CheckRole (CheckRoleRequest) returns (CheckRoleResponse);
+}
+
+// Request/Response Messages
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  string username = 2;
+  int64 userId = 3;
+  repeated string roles = 4;
+  repeated string permissions = 5;
+  string message = 6;
+}
+
+message GetUserByIdRequest {
+  int64 userId = 1;
+}
+
+message GetUserByUsernameRequest {
+  string username = 1;
+}
+
+message UserResponse {
+  bool found = 1;
+  int64 id = 2;
+  string username = 3;
+  string email = 4;
+  string firstName = 5;
+  string lastName = 6;
+  bool enabled = 7;
+  repeated RoleMessage roles = 8;
+  string message = 9;
+}
+
+message RoleMessage {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+  repeated PermissionMessage permissions = 4;
+}
+
+message PermissionMessage {
+  int64 id = 1;
+  string name = 2;
+  string resource = 3;
+  string action = 4;
+  string description = 5;
+}
+
+message CheckPermissionRequest {
+  int64 userId = 1;
+  string permission = 2;
+}
+
+message CheckPermissionResponse {
+  bool hasPermission = 1;
+  string message = 2;
+}
+
+message CheckRoleRequest {
+  int64 userId = 1;
+  string role = 2;
+}
+
+message CheckRoleResponse {
+  bool hasRole = 1;
+  string message = 2;
+}

@@ -1,0 +1,289 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+
+      routes:
+        # Auth Service Routes (Public - no JWT required)
+        - id: auth-service-public
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/register,/api/auth/login,/api/auth/refresh,/api/auth/validate
+          filters:
+            - RewritePath=/api/auth/(?<segment>.*), /api/auth/$\{segment}
+
+        # Auth Service Routes (Protected - JWT required)
+        - id: auth-service-protected
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/user/**,/api/auth/check-**
+          filters:
+            - RewritePath=/api/auth/(?<segment>.*), /api/auth/$\{segment}
+            - name: JwtAuthenticationFilter
+
+        # Auth Service Swagger/Docs (Public)
+        - id: auth-service-swagger
+          uri: http://localhost:8081
+          predicates:
+            - Path=/auth-service/swagger-ui/**,/auth-service/v3/api-docs/**,/auth-service/swagger-ui.html
+          filters:
+            - RewritePath=/auth-service/(?<segment>.*), /$\{segment}
+
+        # Auth Service OpenAPI docs proxy
+        - id: auth-service-api-docs
+          uri: http://localhost:8081
+          predicates:
+            - Path=/v3/api-docs/auth-service
+          filters:
+            - RewritePath=/v3/api-docs/auth-service, /v3/api-docs
+
+        # Category Service Routes (Protected - JWT required)
+        - id: category-service
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/categories/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Category Service Swagger/Docs (Public)
+        - id: category-service-swagger
+          uri: http://localhost:8082
+          predicates:
+            - Path=/category-service/swagger-ui/**,/category-service/v3/api-docs/**
+          filters:
+            - RewritePath=/category-service/(?<segment>.*), /$\{segment}
+
+        # Category Service OpenAPI docs proxy
+        - id: category-service-api-docs
+          uri: http://localhost:8082
+          predicates:
+            - Path=/v3/api-docs/category-service
+          filters:
+            - RewritePath=/v3/api-docs/category-service, /v3/api-docs
+
+        # Product Service Routes (Port 8083)
+        - id: product-service
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/products/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        - id: variant-service
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/variants/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        - id: attr-service
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/attrs/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Product Service Swagger/Docs
+        - id: product-service-swagger
+          uri: http://localhost:8083
+          predicates:
+            - Path=/product-service/swagger-ui/**,/product-service/v3/api-docs/**
+          filters:
+            - RewritePath=/product-service/(?<segment>.*), /$\{segment}
+
+        - id: product-service-api-docs
+          uri: http://localhost:8083
+          predicates:
+            - Path=/v3/api-docs/product-service
+          filters:
+            - RewritePath=/v3/api-docs/product-service, /v3/api-docs
+
+        # Inventory Service Routes (Port 8084)
+        - id: inventory-service
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/inventory/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Inventory Service Swagger/Docs
+        - id: inventory-service-swagger
+          uri: http://localhost:8084
+          predicates:
+            - Path=/inventory-service/swagger-ui/**,/inventory-service/v3/api-docs/**
+          filters:
+            - RewritePath=/inventory-service/(?<segment>.*), /$\{segment}
+
+        - id: inventory-service-api-docs
+          uri: http://localhost:8084
+          predicates:
+            - Path=/v3/api-docs/inventory-service
+          filters:
+            - RewritePath=/v3/api-docs/inventory-service, /v3/api-docs
+
+        # Cart Service Routes (Port 8085)
+        - id: cart-service
+          uri: http://localhost:8085
+          predicates:
+            - Path=/api/cart/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Cart Service Swagger/Docs
+        - id: cart-service-swagger
+          uri: http://localhost:8085
+          predicates:
+            - Path=/cart-service/swagger-ui/**,/cart-service/v3/api-docs/**
+          filters:
+            - RewritePath=/cart-service/(?<segment>.*), /$\{segment}
+
+        - id: cart-service-api-docs
+          uri: http://localhost:8085
+          predicates:
+            - Path=/v3/api-docs/cart-service
+          filters:
+            - RewritePath=/v3/api-docs/cart-service, /v3/api-docs
+
+        # Order Service Routes (Port 8086)
+        - id: order-service
+          uri: http://localhost:8086
+          predicates:
+            - Path=/api/orders/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Order Service Swagger/Docs
+        - id: order-service-swagger
+          uri: http://localhost:8086
+          predicates:
+            - Path=/order-service/swagger-ui/**,/order-service/v3/api-docs/**
+          filters:
+            - RewritePath=/order-service/(?<segment>.*), /$\{segment}
+
+        - id: order-service-api-docs
+          uri: http://localhost:8086
+          predicates:
+            - Path=/v3/api-docs/order-service
+          filters:
+            - RewritePath=/v3/api-docs/order-service, /v3/api-docs
+
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
+        - name: CircuitBreaker
+          args:
+            name: defaultCircuitBreaker
+            fallbackUri: forward:/fallback
+
+      globalcors:
+        corsConfigurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - OPTIONS
+            allowedHeaders: "*"
+            exposedHeaders:
+              - Content-Type
+              - Authorization
+            maxAge: 3600
+
+  # Redis Configuration (Optional - for Rate Limiting)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+
+eureka:
+  client:
+    enabled: false
+    service-url:
+      defaultZone: http://admin:admin123@localhost:8761/eureka/
+    register-with-eureka: false
+    fetch-registry: false
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${spring.application.instance_id:${random.value}}
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
+  expiration: 86400000
+
+# Resilience4j Circuit Breaker Configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      defaultCircuitBreaker:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 5s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+
+  timelimiter:
+    instances:
+      defaultCircuitBreaker:
+        timeoutDuration: 3s
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# SpringDoc OpenAPI Configuration
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: Auth Service
+        url: /v3/api-docs/auth-service
+      - name: Category Service
+        url: /v3/api-docs/category-service
+      - name: Product Service
+        url: /v3/api-docs/product-service
+      - name: Inventory Service
+        url: /v3/api-docs/inventory-service
+      - name: Cart Service
+        url: /v3/api-docs/cart-service
+      - name: Order Service
+        url: /v3/api-docs/order-service
+      - name: API Gateway
+        url: /v3/api-docs
+  api-docs:
+    enabled: true
+
+# Logging Configuration
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    com.microservices.gateway: DEBUG
+    reactor.netty: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"

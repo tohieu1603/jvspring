@@ -1,0 +1,101 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.microservices.grpc.user";
+option java_outer_classname = "UserProto";
+
+package user;
+
+// User Service Definition
+service UserService {
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc CreateUser(CreateUserRequest) returns (CreateUserResponse);
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  rpc DeleteUser(DeleteUserRequest) returns (DeleteUserResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc GetUserByEmail(GetUserByEmailRequest) returns (GetUserResponse);
+}
+
+// Messages
+message User {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;
+  string firstName = 4;
+  string lastName = 5;
+  string phoneNumber = 6;
+  string role = 7;
+  bool active = 8;
+  string createdAt = 9;
+  string updatedAt = 10;
+}
+
+message GetUserRequest {
+  int64 id = 1;
+}
+
+message GetUserResponse {
+  User user = 1;
+  string message = 2;
+}
+
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+message CreateUserRequest {
+  string username = 1;
+  string email = 2;
+  string password = 3;
+  string firstName = 4;
+  string lastName = 5;
+  string phoneNumber = 6;
+  string role = 7;
+}
+
+message CreateUserResponse {
+  User user = 1;
+  string message = 2;
+  bool success = 3;
+}
+
+message UpdateUserRequest {
+  int64 id = 1;
+  string username = 2;
+  string email = 3;
+  string firstName = 4;
+  string lastName = 5;
+  string phoneNumber = 6;
+  string role = 7;
+  bool active = 8;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+  string message = 2;
+  bool success = 3;
+}
+
+message DeleteUserRequest {
+  int64 id = 1;
+}
+
+message DeleteUserResponse {
+  string message = 1;
+  bool success = 2;
+}
+
+message ListUsersRequest {
+  int32 page = 1;
+  int32 size = 2;
+  string sortBy = 3;
+  string sortDirection = 4;
+}
+
+message ListUsersResponse {
+  repeated User users = 1;
+  int32 totalPages = 2;
+  int64 totalElements = 3;
+  int32 currentPage = 4;
+  int32 pageSize = 5;
+}

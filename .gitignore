@@ -1,0 +1,46 @@
+# === Output ===
+target/
+
+# === IDE ===
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+*.swp
+*~
+
+# === Java ===
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# === Maven ===
+.mvn/wrapper/maven-wrapper.jar
+.flattened-pom.xml
+
+# === OS ===
+.DS_Store
+Thumbs.db
+
+# === Logs ===
+logs/
+*.log
+
+# === Environment ===
+.env
+.env.*
+!.env.example
+
+# === Docker ===
+docker-compose.override.yml
+
+# === Claude Code ===
+.claude/
