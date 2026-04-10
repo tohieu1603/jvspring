@@ -32,6 +32,14 @@ public class IdempotencyRecord {
     @Column(name = "expires_at", nullable = false)
     private LocalDateTime expiresAt;
 
+    /**
+     * Timestamp set when the record first enters PROCESSING status.
+     * Used by {@code IdempotencyService} to detect stalled in-flight requests
+     * and allow a retry after the processing timeout elapses.
+     */
+    @Column(name = "processing_started_at")
+    private LocalDateTime processingStartedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

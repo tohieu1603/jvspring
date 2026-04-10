@@ -25,7 +25,7 @@ spring:
         - id: auth-service-protected
           uri: http://localhost:8081
           predicates:
-            - Path=/api/auth/user/**,/api/auth/check-**
+            - Path=/api/auth/user/**,/api/auth/check-**,/api/auth/users/**,/api/auth/me,/api/auth/logout,/api/auth/change-password,/api/auth/revoke-all,/api/auth/validate-token,/api/auth/roles/*/permissions
           filters:
             - RewritePath=/api/auth/(?<segment>.*), /api/auth/$\{segment}
             - name: JwtAuthenticationFilter
@@ -46,66 +46,45 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/auth-service, /v3/api-docs
 
-        # Category Service Routes (Protected - JWT required)
-        - id: category-service
-          uri: http://localhost:8082
+        # Catalog Service Routes (Port 8083 — merged product + category)
+        - id: catalog-categories
+          uri: http://localhost:8083
           predicates:
             - Path=/api/categories/**
-          filters:
-            - name: JwtAuthenticationFilter
 
-        # Category Service Swagger/Docs (Public)
-        - id: category-service-swagger
-          uri: http://localhost:8082
-          predicates:
-            - Path=/category-service/swagger-ui/**,/category-service/v3/api-docs/**
-          filters:
-            - RewritePath=/category-service/(?<segment>.*), /$\{segment}
-
-        # Category Service OpenAPI docs proxy
-        - id: category-service-api-docs
-          uri: http://localhost:8082
-          predicates:
-            - Path=/v3/api-docs/category-service
-          filters:
-            - RewritePath=/v3/api-docs/category-service, /v3/api-docs
-
-        # Product Service Routes (Port 8083)
-        - id: product-service
+        - id: catalog-products
           uri: http://localhost:8083
           predicates:
             - Path=/api/products/**
-          filters:
-            - name: JwtAuthenticationFilter
 
-        - id: variant-service
+        - id: catalog-variants
           uri: http://localhost:8083
           predicates:
             - Path=/api/variants/**
           filters:
             - name: JwtAuthenticationFilter
 
-        - id: attr-service
+        - id: catalog-attrs
           uri: http://localhost:8083
           predicates:
             - Path=/api/attrs/**
           filters:
             - name: JwtAuthenticationFilter
 
-        # Product Service Swagger/Docs
-        - id: product-service-swagger
+        # Catalog Service Swagger/Docs
+        - id: catalog-service-swagger
           uri: http://localhost:8083
           predicates:
-            - Path=/product-service/swagger-ui/**,/product-service/v3/api-docs/**
+            - Path=/catalog-service/swagger-ui/**,/catalog-service/v3/api-docs/**
           filters:
-            - RewritePath=/product-service/(?<segment>.*), /$\{segment}
+            - RewritePath=/catalog-service/(?<segment>.*), /$\{segment}
 
-        - id: product-service-api-docs
+        - id: catalog-service-api-docs
           uri: http://localhost:8083
           predicates:
-            - Path=/v3/api-docs/product-service
+            - Path=/v3/api-docs/catalog-service
           filters:
-            - RewritePath=/v3/api-docs/product-service, /v3/api-docs
+            - RewritePath=/v3/api-docs/catalog-service, /v3/api-docs
 
         # Inventory Service Routes (Port 8084)
         - id: inventory-service
@@ -176,6 +155,86 @@ spring:
           filters:
             - RewritePath=/v3/api-docs/order-service, /v3/api-docs
 
+        # Payment Service (Port 8088)
+        - id: payment-service
+          uri: http://localhost:8088
+          predicates:
+            - Path=/api/payments/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # User Profile Service (Port 8087)
+        - id: user-profile-service
+          uri: http://localhost:8087
+          predicates:
+            - Path=/api/profiles/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Notification Service (Port 8089)
+        - id: notification-service
+          uri: http://localhost:8089
+          predicates:
+            - Path=/api/notifications/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Review Service (Port 8090)
+        - id: review-service
+          uri: http://localhost:8090
+          predicates:
+            - Path=/api/reviews/**
+
+        # Voucher Service (Port 8091)
+        - id: voucher-service
+          uri: http://localhost:8091
+          predicates:
+            - Path=/api/vouchers/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Shipping Service (Port 8092)
+        - id: shipping-service
+          uri: http://localhost:8092
+          predicates:
+            - Path=/api/shipments/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Search Service (Port 8093)
+        - id: search-service
+          uri: http://localhost:8093
+          predicates:
+            - Path=/api/search/**
+
+        # Wishlist Service (Port 8094)
+        - id: wishlist-service
+          uri: http://localhost:8094
+          predicates:
+            - Path=/api/wishlist/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Flash Sale Service (Port 8095)
+        - id: flash-sale-service
+          uri: http://localhost:8095
+          predicates:
+            - Path=/api/flash-sales/**
+
+        # Analytics Service (Port 8096)
+        - id: analytics-service
+          uri: http://localhost:8096
+          predicates:
+            - Path=/api/analytics/**
+          filters:
+            - name: JwtAuthenticationFilter
+
+        # Recommendation Service (Port 8097)
+        - id: recommendation-service
+          uri: http://localhost:8097
+          predicates:
+            - Path=/api/recommendations/**
+
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin
         - name: CircuitBreaker
@@ -186,17 +245,22 @@ spring:
       globalcors:
         corsConfigurations:
           '[/**]':
-            allowedOrigins: "*"
+            allowedOriginPatterns: "*"
+            allowCredentials: true
             allowedMethods:
               - GET
               - POST
               - PUT
               - DELETE
               - OPTIONS
+              - PATCH
             allowedHeaders: "*"
             exposedHeaders:
               - Content-Type
               - Authorization
+              - X-User-Id
+              - X-User-Name
+              - X-Token-Id
             maxAge: 3600
 
   # Redis Configuration (Optional - for Rate Limiting)
@@ -264,10 +328,8 @@ springdoc:
     urls:
       - name: Auth Service
         url: /v3/api-docs/auth-service
-      - name: Category Service
-        url: /v3/api-docs/category-service
-      - name: Product Service
-        url: /v3/api-docs/product-service
+      - name: Catalog Service
+        url: /v3/api-docs/catalog-service
       - name: Inventory Service
         url: /v3/api-docs/inventory-service
       - name: Cart Service

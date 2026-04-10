@@ -1,9 +1,12 @@
 package com.example.auth_service.application.command;
 
+import com.example.auth_service.application.common.Command;
+import com.example.auth_service.application.dto.AuthResponseDTO;
+
 /**
  * Command for user login (Write operation - creates session/token)
  */
-public class LoginCommand {
+public class LoginCommand implements Command<AuthResponseDTO> {
 
     private final String username;
     private final String password;

@@ -1,9 +1,7 @@
 package com.example.auth_service.infrastructure.persistence;
 
 import com.example.auth_service.domain.model.token.RefreshToken;
-import com.example.auth_service.domain.model.token.valueobject.TokenExpiry;
-import com.example.auth_service.domain.model.token.valueobject.TokenId;
-import com.example.auth_service.domain.model.token.valueobject.TokenValue;
+import com.example.auth_service.domain.model.token.valueobject.*;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
 import com.example.auth_service.domain.repository.RefreshTokenRepository;
 import com.example.auth_service.infrastructure.persistence.jpa.entity.RefreshTokenJpaEntity;
@@ -41,24 +39,26 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
         RefreshTokenJpaEntity entity;
 
         if (token.getId() == null) {
-            // New token
             entity = RefreshTokenJpaEntity.builder()
                 .token(token.getTokenValue().getValue())
                 .user(userEntity)
                 .expiryDate(token.getExpiry().getExpiryDate())
                 .revoked(token.isRevoked())
                 .revokedAt(token.getRevokedAt())
+                .family(token.getFamily().getValue())
+                .generation(token.getGeneration().getValue())
+                .revokedReason(token.getRevokedReason() != null ? token.getRevokedReason().getValue() : null)
                 .build();
 
             entity = jpaRepository.save(entity);
             token.setId(TokenId.of(entity.getId()));
         } else {
-            // Existing token - update
             entity = jpaRepository.findById(token.getId().getValue())
                 .orElseThrow(() -> new IllegalArgumentException("Token not found"));
 
             entity.setRevoked(token.isRevoked());
             entity.setRevokedAt(token.getRevokedAt());
+            entity.setRevokedReason(token.getRevokedReason() != null ? token.getRevokedReason().getValue() : null);
             entity = jpaRepository.save(entity);
         }
 
@@ -91,6 +91,14 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
     @Transactional(readOnly = true)
     public List<RefreshToken> findValidTokensByUserId(UserId userId) {
         return jpaRepository.findValidTokensByUserId(userId.getValue(), Instant.now()).stream()
+            .map(this::toDomain)
+            .collect(Collectors.toList());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RefreshToken> findByFamily(TokenFamily family) {
+        return jpaRepository.findByFamily(family.getValue()).stream()
             .map(this::toDomain)
             .collect(Collectors.toList());
     }
@@ -129,7 +137,10 @@ public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {
             TokenExpiry.of(entity.getExpiryDate()),
             entity.getRevoked(),
             entity.getCreatedAt(),
-            entity.getRevokedAt()
+            entity.getRevokedAt(),
+            TokenFamily.of(entity.getFamily()),
+            GenerationNumber.of(entity.getGeneration()),
+            entity.getRevokedReason() != null ? RevokedReason.of(entity.getRevokedReason()) : null
         );
     }
 }

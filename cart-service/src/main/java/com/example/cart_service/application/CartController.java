@@ -33,21 +33,21 @@ public class CartController {
         return ResponseEntity.ok(cartService.addToCart(user.getUserId(), request));
     }
 
-    @PutMapping("/items/{productId}")
+    @PutMapping("/items/{variantId}")
     @Operation(summary = "Update cart item quantity")
     public ResponseEntity<CartDTO> updateCartItem(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long productId,
+            @PathVariable Long variantId,
             @Valid @RequestBody UpdateCartItemRequest request) {
-        return ResponseEntity.ok(cartService.updateCartItem(user.getUserId(), productId, request));
+        return ResponseEntity.ok(cartService.updateCartItem(user.getUserId(), variantId, request));
     }
 
-    @DeleteMapping("/items/{productId}")
+    @DeleteMapping("/items/{variantId}")
     @Operation(summary = "Remove item from cart")
     public ResponseEntity<Void> removeFromCart(
             @AuthenticationPrincipal AuthenticatedUser user,
-            @PathVariable Long productId) {
-        cartService.removeFromCart(user.getUserId(), productId);
+            @PathVariable Long variantId) {
+        cartService.removeFromCart(user.getUserId(), variantId);
         return ResponseEntity.noContent().build();
     }
 

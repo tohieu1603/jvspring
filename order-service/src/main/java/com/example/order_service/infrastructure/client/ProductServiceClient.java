@@ -36,11 +36,17 @@ public class ProductServiceClient {
             Map<String, Object> response = restTemplate.getForObject(url, Map.class);
 
             if (response != null) {
+                // Catalog returns {"success":true,"data":{...}} wrapper
+                @SuppressWarnings("unchecked")
+                Map<String, Object> data = response.containsKey("data")
+                    ? (Map<String, Object>) response.get("data") : response;
+
                 return Optional.of(new ProductResponse(
-                        ((Number) response.get("id")).longValue(),
-                        (String) response.get("name"),
-                        new BigDecimal(response.get("price").toString()),
-                        (Boolean) response.get("active")
+                        data.get("id") != null ? ((Number) data.get("id")).longValue() : productId,
+                        (String) data.get("name"),
+                        data.get("basePrice") != null ? new BigDecimal(data.get("basePrice").toString()) :
+                        data.get("price") != null ? new BigDecimal(data.get("price").toString()) : BigDecimal.ZERO,
+                        data.get("status") != null ? "ACTIVE".equals(data.get("status").toString()) : true
                 ));
             }
             return Optional.empty();

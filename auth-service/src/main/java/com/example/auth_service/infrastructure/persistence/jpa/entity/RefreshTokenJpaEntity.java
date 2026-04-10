@@ -5,9 +5,6 @@ import lombok.*;
 
 import java.time.Instant;
 
-/**
- * JPA Entity for RefreshToken
- */
 @Entity
 @Table(name = "refresh_tokens")
 @Getter
@@ -40,6 +37,19 @@ public class RefreshTokenJpaEntity {
 
     @Column(name = "revoked_at")
     private Instant revokedAt;
+
+    /** Token family UUID — all rotated tokens from same login share this */
+    @Column(name = "family", nullable = false, length = 100)
+    private String family;
+
+    /** Rotation depth within family — root=0, increments on each refresh */
+    @Column(name = "generation", nullable = false)
+    @Builder.Default
+    private Integer generation = 0;
+
+    /** Why the token was revoked (NORMAL, REUSE_DETECTED, FAMILY_REVOKED, USER_INITIATED, EXPIRED) */
+    @Column(name = "revoked_reason", length = 50)
+    private String revokedReason;
 
     @PrePersist
     protected void onCreate() {

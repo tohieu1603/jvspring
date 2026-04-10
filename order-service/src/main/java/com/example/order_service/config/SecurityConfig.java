@@ -28,7 +28,8 @@ public class SecurityConfig {
                     "/swagger-ui/**",
                     "/swagger-ui.html",
                     "/h2-console/**",
-                    "/actuator/**"
+                    "/actuator/**",
+                    "/error"
                 ).permitAll()
                 .anyRequest().authenticated()
             )

@@ -74,4 +74,26 @@ public class JwtTokenValidator {
             return true;
         }
     }
+
+    /**
+     * Extracts the JWT ID (jti) claim from the token.
+     * Used for blacklist revocation checks against Redis key "blacklist:{jti}".
+     *
+     * @param token the JWT token string
+     * @return the jti claim value, or null if the claim is absent (old tokens without jti)
+     */
+    public String extractTokenId(String token) {
+        return getClaims(token).getId();
+    }
+
+    /**
+     * Extracts the tokenVersion claim from the token.
+     * Used to detect version mismatch after password changes or forced logouts.
+     *
+     * @param token the JWT token string
+     * @return the tokenVersion claim value, or null if absent (old tokens)
+     */
+    public Integer extractTokenVersion(String token) {
+        return getClaims(token).get("tokenVersion", Integer.class);
+    }
 }

@@ -9,6 +9,7 @@ import com.example.auth_service.domain.repository.UserRepository;
 import com.example.auth_service.domain.repository.RefreshTokenRepository;
 import com.example.auth_service.domain.service.TokenDomainService;
 import com.example.auth_service.infrastructure.security.JwtTokenProvider;
+import com.example.auth_service.application.common.CommandHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Orchestrates the user registration use case
  */
 @Service
-public class RegisterUserCommandHandler {
+public class RegisterUserCommandHandler implements CommandHandler<RegisterUserCommand, AuthResponseDTO> {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository tokenRepository;
@@ -46,6 +47,7 @@ public class RegisterUserCommandHandler {
         this.eventPublisher = eventPublisher;
     }
 
+    @Override
     @Transactional
     public AuthResponseDTO handle(RegisterUserCommand command) {
         // 1. Check if username or email already exists

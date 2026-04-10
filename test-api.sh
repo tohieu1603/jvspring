@@ -6,8 +6,7 @@
 # Usage:
 #   ./test-api.sh              - Run all tests
 #   ./test-api.sh auth         - Test auth-service only
-#   ./test-api.sh category     - Test category-service only
-#   ./test-api.sh product      - Test product-service only
+#   ./test-api.sh catalog      - Test catalog-service only
 #   ./test-api.sh health       - Check health of all services
 # =============================================================================
 

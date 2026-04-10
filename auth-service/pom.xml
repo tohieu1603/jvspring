@@ -105,6 +105,12 @@
 			<scope>runtime</scope>
 		</dependency>
 
+		<!-- Redis for token blacklist -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
+
 		<!-- Lombok -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>

@@ -31,13 +31,20 @@ spring:
       password: ${REDIS_PASSWORD:}
       timeout: 2000ms
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: cart-service-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
 # JWT Configuration
 jwt:
   secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
 
 # Service URLs for inter-service communication
 services:
-  product-url: ${PRODUCT_SERVICE_URL:http://localhost:8083}
   inventory-url: ${INVENTORY_SERVICE_URL:http://localhost:8084}
 
 # Cart Configuration
@@ -57,3 +64,11 @@ logging:
   level:
     com.example.cart_service: DEBUG
     org.springframework.data.redis: DEBUG
+
+grpc:
+  server:
+    port: 9085
+  client:
+    catalog-service:
+      address: static://localhost:9083
+      negotiation-type: plaintext

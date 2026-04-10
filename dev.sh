@@ -25,7 +25,7 @@ echo -e "${YELLOW}Using Java: $(java -version 2>&1 | head -n1)${NC}"
 
 # 1. Start databases
 echo -e "${YELLOW}Starting databases...${NC}"
-docker-compose up -d auth-db category-db product-db redis pgadmin
+docker-compose up -d auth-db catalog-db redis pgadmin
 sleep 3
 echo -e "${GREEN}✓ Databases started${NC}"
 
@@ -44,21 +44,14 @@ mvn spring-boot:run -DskipTests > "$LOG_DIR/auth-service.log" 2>&1 &
 echo $! > "$LOG_DIR/auth-service.pid"
 sleep 8
 
-# 4. Start Category Service (8082, gRPC 9082)
-echo -e "${YELLOW}Starting Category Service (port 8082, gRPC 9082)...${NC}"
-cd "$PROJECT_DIR/category-service"
-mvn spring-boot:run -DskipTests > "$LOG_DIR/category-service.log" 2>&1 &
-echo $! > "$LOG_DIR/category-service.pid"
+# 4. Start Catalog Service (8083, gRPC 9083)
+echo -e "${YELLOW}Starting Catalog Service (port 8083, gRPC 9083)...${NC}"
+cd "$PROJECT_DIR/catalog-service"
+mvn spring-boot:run -DskipTests > "$LOG_DIR/catalog-service.log" 2>&1 &
+echo $! > "$LOG_DIR/catalog-service.pid"
 sleep 5
 
-# 5. Start Product Service (8083)
-echo -e "${YELLOW}Starting Product Service (port 8083)...${NC}"
-cd "$PROJECT_DIR/product-service"
-mvn spring-boot:run -DskipTests > "$LOG_DIR/product-service.log" 2>&1 &
-echo $! > "$LOG_DIR/product-service.pid"
-sleep 5
-
-# 6. Start API Gateway (8080)
+# 5. Start API Gateway (8080)
 echo -e "${YELLOW}Starting API Gateway (port 8080)...${NC}"
 cd "$PROJECT_DIR/api-gateway"
 mvn spring-boot:run -DskipTests > "$LOG_DIR/api-gateway.log" 2>&1 &
@@ -71,19 +64,17 @@ echo ""
 echo "Service URLs:"
 echo "  API Gateway:        http://localhost:8080/swagger-ui.html"
 echo "  Auth Service:       http://localhost:8081/swagger-ui.html"
-echo "  Category Service:   http://localhost:8082/swagger-ui.html"
-echo "  Product Service:    http://localhost:8083/swagger-ui.html"
+echo "  Catalog Service:    http://localhost:8083/swagger-ui.html"
 echo ""
 echo "gRPC Ports:"
-echo "  Category gRPC:      localhost:9082"
+echo "  Catalog gRPC:       localhost:9083"
 echo ""
 echo "Database Management:"
 echo "  PgAdmin:            http://localhost:5050 (admin@admin.com / admin)"
 echo ""
 echo "Database Ports:"
 echo "  auth-db:      5432"
-echo "  category-db:  5435"
-echo "  product-db:   5434"
+echo "  catalog-db:   5434"
 echo ""
 echo "Logs: tail -f logs/<service>.log"
 echo "Stop all: ./stop.sh"

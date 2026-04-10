@@ -36,15 +36,34 @@ public class InventoryServiceClient {
             String url = inventoryServiceUrl + "/api/inventory/reserve";
             log.info("Reserving stock for order {}: {}", orderId, items);
 
+            // Convert List<ReservationItem> to Map<Long, Integer> (inventory expects productId→qty map)
+            java.util.HashMap<Long, Integer> itemsMap = new java.util.HashMap<>();
+            for (var item : items) {
+                itemsMap.merge(item.productId(), item.quantity(), Integer::sum);
+            }
             Map<String, Object> request = Map.of(
-                    "orderId", orderId,
-                    "items", items
+                    "orderId", String.valueOf(orderId),
+                    "items", itemsMap
             );
 
             ResponseEntity<Map> response = restTemplate.postForEntity(url, request, Map.class);
 
             if (response.getStatusCode() == HttpStatus.OK && response.getBody() != null) {
-                return (String) response.getBody().get("reservationId");
+                @SuppressWarnings("unchecked")
+                Map<String, Object> body = response.getBody();
+                // Response: {"success":true,"data":{"reservationId":"..."}}
+                Object data = body.get("data");
+                if (data instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> dataMap = (Map<String, Object>) data;
+                    // Inventory returns "orderId" as the reservation key
+                    Object rid = dataMap.get("reservationId");
+                    if (rid != null) return String.valueOf(rid);
+                    Object oid = dataMap.get("orderId");
+                    if (oid != null) return String.valueOf(oid);
+                    return String.valueOf(orderId);
+                }
+                return String.valueOf(orderId);
             }
             throw new ServiceUnavailableException("Inventory service");
         } catch (HttpClientErrorException e) {
@@ -63,32 +82,33 @@ public class InventoryServiceClient {
 
     /**
      * Confirm reserved stock after successful payment.
+     * Inventory expects: POST /api/inventory/confirm?orderId=xxx + body Map<Long, Integer>
      */
     public void confirmReservation(String reservationId) {
         try {
-            String url = inventoryServiceUrl + "/api/inventory/confirm/" + reservationId;
+            String url = inventoryServiceUrl + "/api/inventory/confirm?orderId=" + reservationId;
             log.info("Confirming reservation: {}", reservationId);
 
-            restTemplate.postForEntity(url, null, Void.class);
+            // Send empty items map - inventory resolves from stored reservation
+            restTemplate.postForEntity(url, new java.util.HashMap<Long, Integer>(), Void.class);
         } catch (RestClientException e) {
             log.error("Failed to confirm reservation {}: {}", reservationId, e.getMessage());
-            // This is a critical error - needs manual intervention or retry
             throw new ServiceUnavailableException("Inventory service");
         }
     }
 
     /**
      * Release reserved stock (compensation in saga).
+     * Inventory expects: POST /api/inventory/release?orderId=xxx + body Map<Long, Integer>
      */
     public void releaseReservation(String reservationId) {
         try {
-            String url = inventoryServiceUrl + "/api/inventory/release/" + reservationId;
+            String url = inventoryServiceUrl + "/api/inventory/release?orderId=" + reservationId;
             log.info("Releasing reservation: {}", reservationId);
 
-            restTemplate.postForEntity(url, null, Void.class);
+            restTemplate.postForEntity(url, new java.util.HashMap<Long, Integer>(), Void.class);
         } catch (RestClientException e) {
             log.error("Failed to release reservation {}: {}", reservationId, e.getMessage());
-            // Log for manual cleanup - don't fail the compensation
         }
     }
 

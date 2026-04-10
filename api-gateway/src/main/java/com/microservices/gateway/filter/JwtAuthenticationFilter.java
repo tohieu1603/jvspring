@@ -47,15 +47,35 @@ public class JwtAuthenticationFilter extends AbstractGatewayFilterFactory<JwtAut
                     return onError(exchange, "Invalid JWT token", HttpStatus.UNAUTHORIZED);
                 }
 
-                // Extract username and add to header
+                // Extract user identity claims
                 String username = jwtUtil.extractUsername(token);
                 String userId = jwtUtil.extractUserId(token);
 
-                // Add username and userId to request headers
-                ServerHttpRequest modifiedRequest = exchange.getRequest().mutate()
+                // Extract revocation-relevant claims (may be null for old tokens without these claims)
+                String jti = null;
+                Integer tokenVersion = null;
+                try {
+                    jti = jwtUtil.extractJti(token);
+                    tokenVersion = jwtUtil.extractTokenVersion(token);
+                } catch (Exception e) {
+                    log.debug("Token does not carry jti/tokenVersion claims (old format), skipping header forwarding");
+                }
+
+                // Build mutated request with user identity and token metadata headers.
+                // Downstream services read X-Token-Id and X-Token-Version to perform
+                // additional revocation or version checks without re-parsing the JWT.
+                ServerHttpRequest.Builder requestBuilder = exchange.getRequest().mutate()
                         .header("X-User-Name", username)
-                        .header("X-User-Id", userId)
-                        .build();
+                        .header("X-User-Id", userId);
+
+                if (jti != null) {
+                    requestBuilder.header("X-Token-Id", jti);
+                }
+                if (tokenVersion != null) {
+                    requestBuilder.header("X-Token-Version", String.valueOf(tokenVersion));
+                }
+
+                ServerHttpRequest modifiedRequest = requestBuilder.build();
 
                 log.debug("JWT validation successful for user: {}", username);
 

@@ -36,6 +36,28 @@ public class JwtUtil {
         return claims.get("userId", String.class);
     }
 
+    /**
+     * Extracts the JWT ID (jti) claim from the token.
+     * Used to construct the Redis blacklist key: "blacklist:{jti}".
+     *
+     * @param token the JWT token string
+     * @return the jti claim value, or null if the claim is absent (old tokens)
+     */
+    public String extractJti(String token) {
+        return extractAllClaims(token).getId();
+    }
+
+    /**
+     * Extracts the tokenVersion claim from the token.
+     * Forwarded to downstream services as the X-Token-Version header.
+     *
+     * @param token the JWT token string
+     * @return the tokenVersion integer, or null if the claim is absent (old tokens)
+     */
+    public Integer extractTokenVersion(String token) {
+        return extractClaim(token, claims -> claims.get("tokenVersion", Integer.class));
+    }
+
     public Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }

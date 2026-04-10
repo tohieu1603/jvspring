@@ -10,6 +10,7 @@ import com.example.auth_service.domain.repository.RefreshTokenRepository;
 import com.example.auth_service.domain.service.AuthenticationDomainService;
 import com.example.auth_service.domain.service.TokenDomainService;
 import com.example.auth_service.infrastructure.security.JwtTokenProvider;
+import com.example.auth_service.application.common.CommandHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Orchestrates the user authentication use case
  */
 @Service
-public class LoginCommandHandler {
+public class LoginCommandHandler implements CommandHandler<LoginCommand, AuthResponseDTO> {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository tokenRepository;
@@ -47,6 +48,7 @@ public class LoginCommandHandler {
         this.passwordEncoder = passwordEncoder;
     }
 
+    @Override
     @Transactional
     public AuthResponseDTO handle(LoginCommand command) {
         // 1. Find user by username

@@ -1,5 +1,6 @@
 package com.example.auth_service.application.query;
 
+import com.example.auth_service.application.common.QueryHandler;
 import com.example.auth_service.application.dto.UserDTO;
 import com.example.auth_service.domain.model.user.User;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional(readOnly = true)
-public class GetUserByIdQueryHandler {
+public class GetUserByIdQueryHandler implements QueryHandler<GetUserByIdQuery, UserDTO> {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -37,6 +38,7 @@ public class GetUserByIdQueryHandler {
         this.permissionRepository = permissionRepository;
     }
 
+    @Override
     public UserDTO handle(GetUserByIdQuery query) {
         // Find user with roles
         User user = userRepository.findByIdWithRoles(UserId.of(query.getUserId()))

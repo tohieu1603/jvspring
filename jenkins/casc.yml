@@ -1,0 +1,137 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Jenkins Configuration as Code (JCasC)
+# Loaded automatically when CASC_JENKINS_CONFIG points to this file's directory.
+# Environment variables (${VAR}) are resolved at startup from the container env.
+# ─────────────────────────────────────────────────────────────────────────────
+
+jenkins:
+  systemMessage: "Microservices Platform Jenkins CI/CD — Managed by JCasC"
+  numExecutors: 0            # master runs no builds; agents handle everything
+  mode: EXCLUSIVE
+  scmCheckoutRetryCount: 2
+
+  # ── Security ───────────────────────────────────────────────────────────────
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${JENKINS_ADMIN_PASSWORD}"
+        - id: developer
+          password: "${JENKINS_DEV_PASSWORD}"
+
+  authorizationStrategy:
+    roleBased:
+      roles:
+        global:
+          - name: admin
+            description: "Full access"
+            permissions:
+              - Overall/Administer
+            entries:
+              - user: admin
+          - name: developer
+            description: "Build and read access"
+            permissions:
+              - Overall/Read
+              - Job/Build
+              - Job/Read
+              - Job/Workspace
+              - View/Read
+            entries:
+              - user: developer
+
+  # ── Global tools ───────────────────────────────────────────────────────────
+
+tool:
+  jdk:
+    installations:
+      - name: JDK-21
+        properties:
+          - installSource:
+              installers:
+                - adoptOpenJdkInstaller:
+                    id: jdk-21.0.4+7
+
+  maven:
+    installations:
+      - name: Maven-3.9
+        properties:
+          - installSource:
+              installers:
+                - maven:
+                    id: 3.9.6
+
+  dockerTool:
+    installations:
+      - name: docker-latest
+        properties:
+          - installSource:
+              installers:
+                - fromDocker:
+                    version: latest
+
+# ── Credentials ────────────────────────────────────────────────────────────
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - usernamePassword:
+              id: docker-hub
+              description: Docker Hub credentials
+              scope: GLOBAL
+              username: "${DOCKER_HUB_USERNAME}"
+              password: "${DOCKER_HUB_TOKEN}"
+          - string:
+              id: sonar-token
+              description: SonarQube analysis token
+              scope: GLOBAL
+              secret: "${SONAR_TOKEN}"
+          - file:
+              id: kubeconfig-staging
+              description: Kubernetes kubeconfig – staging
+              scope: GLOBAL
+              fileName: kubeconfig-staging
+              secretBytes: "${KUBECONFIG_STAGING_B64}"
+          - file:
+              id: kubeconfig-production
+              description: Kubernetes kubeconfig – production
+              scope: GLOBAL
+              fileName: kubeconfig-production
+              secretBytes: "${KUBECONFIG_PRODUCTION_B64}"
+          - string:
+              id: slack-webhook
+              description: Slack incoming webhook URL
+              scope: GLOBAL
+              secret: "${SLACK_WEBHOOK_URL}"
+
+# ── SonarQube servers ──────────────────────────────────────────────────────
+unclassified:
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: SonarQube
+        serverUrl: "${SONAR_HOST_URL}"
+        credentialsId: sonar-token
+
+  slackNotifier:
+    teamDomain: "${SLACK_TEAM_DOMAIN}"
+    tokenCredentialId: slack-webhook
+    room: "#ci-cd"
+
+  # Prevent Jenkins from following redirects to external URLs (security)
+  globalDefaultFlowDurabilityLevel:
+    durabilityHint: PERFORMANCE_OPTIMIZED
+
+# ── Pipeline global settings ───────────────────────────────────────────────
+  globalLibraries:
+    libraries:
+      - name: shared-pipeline-lib
+        retriever:
+          modernSCM:
+            scm:
+              git:
+                remote: "${SHARED_LIB_REPO_URL}"
+                credentialsId: github-token
+        implicit: false
+        defaultVersion: main

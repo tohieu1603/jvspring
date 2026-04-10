@@ -1,0 +1,8 @@
+**/target/
+**/.git
+**/.idea
+**/.vscode
+**/node_modules
+**/load-tests
+**/*.log
+**/k8s

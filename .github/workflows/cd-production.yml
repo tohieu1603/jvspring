@@ -1,0 +1,190 @@
+name: CD – Deploy to Production
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false   # never abort an in-flight production deploy
+
+env:
+  K8S_NAMESPACE: microservices
+  IMAGE_PREFIX: microservices
+
+jobs:
+  # ────────────────────────────────────────────────────────────
+  pre-deploy-checks:
+    name: Pre-deploy Checks
+    runs-on: ubuntu-latest
+    outputs:
+      image-tag: ${{ steps.tag.outputs.IMAGE_TAG }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compute image tag
+        id: tag
+        run: echo "IMAGE_TAG=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Verify Docker images exist
+        env:
+          TAG: ${{ steps.tag.outputs.IMAGE_TAG }}
+        run: |
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            docker manifest inspect "${IMAGE_PREFIX}/${svc}:${TAG}" > /dev/null 2>&1 || \
+              (echo "Image ${IMAGE_PREFIX}/${svc}:${TAG} not found" && exit 1)
+          done
+          echo "All images verified."
+
+  # ────────────────────────────────────────────────────────────
+  # GitHub environments with required reviewers enforce the manual
+  # approval gate. No separate approval job needed.
+  # ────────────────────────────────────────────────────────────
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: pre-deploy-checks
+    environment:
+      name: production
+      url: https://microservices.company.com
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.29.0'
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBECONFIG_PRODUCTION }}" | base64 -d > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+
+      - name: Verify cluster connectivity
+        run: kubectl cluster-info --request-timeout=10s
+
+      - name: Apply namespace and config
+        run: |
+          kubectl apply -f k8s/namespace.yml
+          kubectl apply -f k8s/config/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Deploy infrastructure (no-restart)
+        run: |
+          kubectl apply -f k8s/infra/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Rolling deploy – services
+        run: |
+          kubectl apply -f k8s/services/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Update image tags
+        env:
+          TAG: ${{ needs.pre-deploy-checks.outputs.image-tag }}
+        run: |
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            echo "Updating image for ${svc} -> ${IMAGE_PREFIX}/${svc}:${TAG}"
+            kubectl set image deployment/${svc} \
+              ${svc}=${IMAGE_PREFIX}/${svc}:${TAG} \
+              -n ${{ env.K8S_NAMESPACE }} --record
+          done
+
+      - name: Wait for all deployments to be ready
+        run: |
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            echo "Waiting for ${svc}..."
+            kubectl rollout status deployment/${svc} \
+              --timeout=10m -n ${{ env.K8S_NAMESPACE }}
+          done
+
+      - name: Run production smoke tests
+        run: |
+          GATEWAY_URL="https://microservices.company.com"
+          for i in {1..10}; do
+            if curl -fsS --max-time 10 "${GATEWAY_URL}/actuator/health" | grep -q '"status":"UP"'; then
+              echo "Health check passed on attempt ${i}"
+              break
+            fi
+            [ $i -eq 10 ] && (echo "Health check FAILED after 10 attempts" && exit 1)
+            echo "Attempt ${i} failed, retrying in 15s..."
+            sleep 15
+          done
+
+      - name: Rollback on failure
+        if: failure()
+        run: |
+          echo "Rolling back all services..."
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            kubectl rollout undo deployment/${svc} -n ${{ env.K8S_NAMESPACE }} || true
+          done
+          kubectl rollout status deployment --timeout=5m -n ${{ env.K8S_NAMESPACE }} || true
+          echo "Rollback complete."
+
+      - name: Create GitHub release tag
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tag = `release-${{ needs.pre-deploy-checks.outputs.image-tag }}`;
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              ref:   `refs/tags/${tag}`,
+              sha:   context.sha
+            });
+
+      - name: Notify Slack – success
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "channel": "#ci-cd",
+              "text": ":white_check_mark: *PRODUCTION deploy succeeded* — `${{ github.ref_name }}` @ `${{ needs.pre-deploy-checks.outputs.image-tag }}` — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack – failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "channel": "#ci-cd",
+              "text": ":rotating_light: *PRODUCTION deploy FAILED + ROLLED BACK* — `${{ github.ref_name }}` @ `${{ needs.pre-deploy-checks.outputs.image-tag }}` — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

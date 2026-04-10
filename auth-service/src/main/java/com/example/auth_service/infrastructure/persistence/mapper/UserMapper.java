@@ -37,6 +37,7 @@ public class UserMapper {
             .accountNonLocked(user.getAccountStatus().isAccountNonLocked())
             .credentialsNonExpired(user.getAccountStatus().isCredentialsNonExpired())
             .lastLogin(user.getAccountStatus().getLastLogin())
+            .tokenVersion(user.getTokenVersion())
             .roles(roleEntities)
             .createdAt(user.getCreatedAt())
             .updatedAt(user.getUpdatedAt())
@@ -69,6 +70,7 @@ public class UserMapper {
                 entity.getLastLogin()
             ),
             roleIds,
+            entity.getTokenVersion() != null ? entity.getTokenVersion() : 1,
             entity.getCreatedAt(),
             entity.getUpdatedAt()
         );
@@ -88,6 +90,7 @@ public class UserMapper {
         entity.setAccountNonLocked(user.getAccountStatus().isAccountNonLocked());
         entity.setCredentialsNonExpired(user.getAccountStatus().isCredentialsNonExpired());
         entity.setLastLogin(user.getAccountStatus().getLastLogin());
+        entity.setTokenVersion(user.getTokenVersion());
         entity.setRoles(roleEntities);
         entity.setUpdatedAt(user.getUpdatedAt());
     }

@@ -1,0 +1,193 @@
+global:
+  # Global SMTP settings for email alerts
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'alertmanager@yourdomain.com'
+  smtp_auth_username: 'alertmanager@yourdomain.com'
+  smtp_auth_password: 'your-smtp-password'
+  smtp_require_tls: true
+
+  # Global Slack API URL (replace with real webhook)
+  slack_api_url: 'https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK'
+
+  # How long to wait before resending an alert
+  resolve_timeout: 5m
+
+# Templates for alert messages
+templates:
+  - '/etc/alertmanager/templates/*.tmpl'
+
+# Routing tree - top-level route catches all alerts
+route:
+  # Default grouping
+  group_by: ['alertname', 'job', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: 'default-receiver'
+
+  routes:
+    # Critical alerts - immediate notification to Slack + email
+    - match:
+        severity: critical
+      receiver: 'critical-alerts'
+      group_wait: 10s
+      repeat_interval: 1h
+      continue: false
+
+    # Warning alerts - Slack only, lower priority
+    - match:
+        severity: warning
+      receiver: 'warning-alerts'
+      group_wait: 1m
+      repeat_interval: 4h
+      continue: false
+
+    # Service down alerts - dedicated channel
+    - match:
+        alertname: ServiceDown
+      receiver: 'service-down-alerts'
+      group_wait: 10s
+      repeat_interval: 30m
+      continue: true
+
+    # Database alerts - DBA team
+    - match_re:
+        alertname: 'Database.*'
+      receiver: 'database-alerts'
+      group_wait: 30s
+      repeat_interval: 2h
+
+    # Kafka alerts - platform team
+    - match_re:
+        alertname: 'Kafka.*'
+      receiver: 'kafka-alerts'
+      group_wait: 30s
+      repeat_interval: 2h
+
+# Inhibition rules - suppress lower severity alerts when higher severity fires
+inhibit_rules:
+  # Suppress warning when critical fires for same service
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'job']
+
+  # Suppress all alerts when service is down
+  - source_match:
+      alertname: 'ServiceDown'
+    target_match_re:
+      alertname: '.+'
+    equal: ['job']
+
+receivers:
+  - name: 'default-receiver'
+    slack_configs:
+      - channel: '#monitoring-general'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':bell:'
+        title: '[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Service:* {{ .Labels.job }}
+          *Severity:* {{ .Labels.severity }}
+          *Started:* {{ .StartsAt | since | humanizeDuration }}
+          {{ end }}
+
+  - name: 'critical-alerts'
+    slack_configs:
+      - channel: '#alerts-critical'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':rotating_light:'
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        title: '[CRITICAL{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Service:* {{ .Labels.job }}
+          *Instance:* {{ .Labels.instance }}
+          *Started:* {{ .StartsAt | since | humanizeDuration }}
+          {{ end }}
+    email_configs:
+      - to: 'oncall-team@yourdomain.com'
+        send_resolved: true
+        subject: '[CRITICAL] {{ .CommonLabels.alertname }} - {{ .CommonLabels.job }}'
+        body: |
+          {{ range .Alerts }}
+          Alert: {{ .Annotations.summary }}
+          Description: {{ .Annotations.description }}
+          Service: {{ .Labels.job }}
+          Severity: {{ .Labels.severity }}
+          Started: {{ .StartsAt }}
+          {{ end }}
+
+  - name: 'warning-alerts'
+    slack_configs:
+      - channel: '#alerts-warning'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':warning:'
+        color: '{{ if eq .Status "firing" }}warning{{ else }}good{{ end }}'
+        title: '[WARNING{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Service:* {{ .Labels.job }}
+          {{ end }}
+
+  - name: 'service-down-alerts'
+    slack_configs:
+      - channel: '#alerts-service-down'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':red_circle:'
+        color: '{{ if eq .Status "firing" }}danger{{ else }}good{{ end }}'
+        title: '{{ if eq .Status "firing" }}:red_circle:{{ else }}:green_circle:{{ end }} Service {{ if eq .Status "firing" }}DOWN{{ else }}RECOVERED{{ end }}: {{ .CommonLabels.job }}'
+        text: >-
+          {{ range .Alerts }}
+          *Service:* {{ .Labels.job }}
+          *Instance:* {{ .Labels.instance }}
+          *Status:* {{ if eq .Status "firing" }}DOWN{{ else }}RECOVERED{{ end }}
+          *Duration:* {{ .StartsAt | since | humanizeDuration }}
+          {{ end }}
+    pagerduty_configs:
+      - service_key: 'your-pagerduty-service-key'
+        send_resolved: true
+
+  - name: 'database-alerts'
+    slack_configs:
+      - channel: '#alerts-database'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':database:'
+        title: '[DB Alert] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Service:* {{ .Labels.job }}
+          {{ end }}
+    email_configs:
+      - to: 'dba-team@yourdomain.com'
+        send_resolved: true
+        subject: '[DB Alert] {{ .CommonLabels.alertname }}'
+
+  - name: 'kafka-alerts'
+    slack_configs:
+      - channel: '#alerts-platform'
+        send_resolved: true
+        username: 'AlertManager'
+        icon_emoji: ':kafka:'
+        title: '[Kafka Alert] {{ .CommonLabels.alertname }}'
+        text: >-
+          {{ range .Alerts }}
+          *Alert:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Service:* {{ .Labels.job }}
+          {{ end }}

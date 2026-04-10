@@ -24,7 +24,7 @@ server:
   port: 8084
 
 jwt:
-  secret: mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm
+  secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
 
 springdoc:
   api-docs:
@@ -35,3 +35,7 @@ springdoc:
 logging:
   level:
     com.example.inventory_service: DEBUG
+
+grpc:
+  server:
+    port: 9084

@@ -38,6 +38,7 @@ public class User {
     private PersonName personName;
     private AccountStatus accountStatus;
     private Set<RoleId> roleIds;
+    private int tokenVersion; // Incremented to invalidate ALL tokens for this user at once
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -64,6 +65,7 @@ public class User {
         user.password = password;
         user.personName = personName;
         user.accountStatus = AccountStatus.createActive();
+        user.tokenVersion = 1; // Start at version 1
         user.createdAt = Instant.now();
         user.updatedAt = Instant.now();
         user.roleIds = new HashSet<>();
@@ -89,6 +91,7 @@ public class User {
         PersonName personName,
         AccountStatus accountStatus,
         Set<RoleId> roleIds,
+        int tokenVersion,
         Instant createdAt,
         Instant updatedAt
     ) {
@@ -100,6 +103,7 @@ public class User {
         user.personName = personName;
         user.accountStatus = accountStatus;
         user.roleIds = new HashSet<>(roleIds);
+        user.tokenVersion = tokenVersion;
         user.createdAt = createdAt;
         user.updatedAt = updatedAt;
         return user;
@@ -336,6 +340,15 @@ public class User {
 
     public void clearDomainEvents() {
         this.domainEvents.clear();
+    }
+
+    /**
+     * Business Logic: Increment tokenVersion to invalidate ALL active JWT tokens for this user.
+     * Use this on password change, security breach, or admin-forced revocation.
+     */
+    public void incrementTokenVersion() {
+        this.tokenVersion++;
+        this.updatedAt = Instant.now();
     }
 
     /**

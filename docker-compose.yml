@@ -21,38 +21,18 @@ services:
       timeout: 5s
       retries: 5
 
-  # PostgreSQL Database for Product Service
-  product-db:
+  # PostgreSQL Database for Catalog Service (products + categories + attributes)
+  catalog-db:
     image: postgres:15-alpine
-    container_name: product-db
+    container_name: catalog-db
     environment:
-      POSTGRES_DB: product_db
+      POSTGRES_DB: catalog_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
       - "5434:5432"
     volumes:
-      - product-db-data:/var/lib/postgresql/data
-    networks:
-      - microservices-network
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-  # PostgreSQL Database for Category Service
-  category-db:
-    image: postgres:15-alpine
-    container_name: category-db
-    environment:
-      POSTGRES_DB: category_db
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-    ports:
-      - "5435:5432"
-    volumes:
-      - category-db-data:/var/lib/postgresql/data
+      - catalog-db-data:/var/lib/postgresql/data
     networks:
       - microservices-network
     healthcheck:
@@ -88,13 +68,11 @@ services:
       - microservices-network
     depends_on:
       - auth-db
-      - product-db
-      - category-db
+      - catalog-db
 
 volumes:
   auth-db-data:
-  product-db-data:
-  category-db-data:
+  catalog-db-data:
 
 networks:
   microservices-network:

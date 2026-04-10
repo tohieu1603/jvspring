@@ -1,0 +1,623 @@
+{
+  "info": {
+    "name": "Microservices E-Commerce Platform",
+    "description": "Full test collection: 17 services, gRPC, Kafka, AI, SePay QR\n\nHướng dẫn:\n1. Import collection + environment\n2. Chạy '2. Login Admin' trước để lấy token\n3. Chạy tuần tự hoặc dùng Collection Runner",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth Service",
+      "item": [
+        {
+          "name": "1. Register User",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"testuser\", \"email\": \"test@mail.com\", \"password\": \"Test123456\", \"firstName\": \"Nguyen\", \"lastName\": \"Van A\"}"
+            }
+          }
+        },
+        {
+          "name": "2. Login Admin",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"admin\", \"password\": \"admin123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data = pm.response.json();",
+                  "if(data.data && data.data.accessToken){",
+                  "  pm.environment.set('adminToken', data.data.accessToken);",
+                  "  pm.environment.set('adminRefresh', data.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Login User",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\": \"user\", \"password\": \"user123\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data = pm.response.json();",
+                  "if(data.data && data.data.accessToken){",
+                  "  pm.environment.set('userToken', data.data.accessToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Validate Token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/auth/validate?token={{adminToken}}"
+          }
+        },
+        {
+          "name": "5. Refresh Token",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/auth/refresh",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"refreshToken\": \"{{adminRefresh}}\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Catalog + Variants",
+      "item": [
+        {
+          "name": "1. Tạo danh mục",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/categories",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"\\u0110i\\u1ec7n tho\\u1ea1i\", \"slug\": \"dien-thoai\", \"description\": \"Smartphone\"}"
+            }
+          }
+        },
+        {
+          "name": "2. Tạo sản phẩm iPhone 16",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"iPhone 16 Pro Max\", \"slug\": \"iphone-16-pm\", \"description\": \"iPhone 16 Pro Max 256GB Titanium\", \"basePrice\": 34990000, \"categoryId\": 1}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data=pm.response.json();",
+                  "if(data.data)pm.environment.set('productId',data.data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Tạo biến thể 256GB Đen",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/variants/product/{{productId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku\": \"IP16PM-256-BLK\", \"price\": 34990000, \"qty\": 50}"
+            }
+          }
+        },
+        {
+          "name": "4. Tạo biến thể 512GB Trắng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/variants/product/{{productId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku\": \"IP16PM-512-WHT\", \"price\": 39990000, \"qty\": 20}"
+            }
+          }
+        },
+        {
+          "name": "5. Xem biến thể sản phẩm",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/variants/product/{{productId}}",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "6. Xem danh sách sản phẩm",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/products",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Inventory",
+      "item": [
+        {
+          "name": "1. Tạo tồn kho",
+          "request": {
+            "method": "POST",
+            "url": "{{inventoryUrl}}/api/inventory",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"productId\": 1, \"sku\": \"IP16PM-256\", \"quantity\": 100, \"minStockLevel\": 10}"
+            }
+          }
+        },
+        {
+          "name": "2. Kiểm tra tồn kho",
+          "request": {
+            "method": "GET",
+            "url": "{{inventoryUrl}}/api/inventory/product/1",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "3. Đặt trước tồn kho",
+          "request": {
+            "method": "POST",
+            "url": "{{inventoryUrl}}/api/inventory/reserve",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderId\": \"ORD-PM-001\", \"items\": [{\"productId\": 1, \"quantity\": 2}]}"
+            }
+          }
+        },
+        {
+          "name": "4. Giải phóng tồn kho",
+          "request": {
+            "method": "POST",
+            "url": "{{inventoryUrl}}/api/inventory/release",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderId\": \"ORD-PM-001\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Payment + SePay QR",
+      "item": [
+        {
+          "name": "1. Tạo thanh toán QR (SePay BIDV)",
+          "request": {
+            "method": "POST",
+            "url": "{{paymentUrl}}/api/payments",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"orderId\": \"ORD-PM-001\", \"amount\": 34990000, \"currency\": \"VND\", \"method\": \"BANK_TRANSFER\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data=pm.response.json();",
+                  "if(data.data){",
+                  "  pm.environment.set('paymentId',data.data.id);",
+                  "  pm.test('SePay QR URL exists',()=>pm.expect(data.data.qrCodeUrl).to.include('sepay.vn'));",
+                  "  pm.test('Bank=BIDV',()=>pm.expect(data.data.bankCode).to.eql('BIDV'));",
+                  "  pm.test('Account=96247CISI1',()=>pm.expect(data.data.bankAccount).to.eql('96247CISI1'));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Xác nhận thanh toán (→ Kafka)",
+          "request": {
+            "method": "POST",
+            "url": "{{paymentUrl}}/api/payments/{{paymentId}}/confirm",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"transactionId\": \"TXN-BIDV-20260317-001\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data=pm.response.json();",
+                  "pm.test('Status=PAID',()=>pm.expect(data.data.status).to.eql('PAID'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Xem lịch sử thanh toán",
+          "request": {
+            "method": "GET",
+            "url": "{{paymentUrl}}/api/payments",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Notification (Kafka)",
+      "item": [
+        {
+          "name": "1. Xem thông báo (Kafka auto)",
+          "request": {
+            "method": "GET",
+            "url": "{{notificationUrl}}/api/notifications/my",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var data=pm.response.json();",
+                  "pm.test('Has notifications',()=>pm.expect(data.data.content.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Đếm unread",
+          "request": {
+            "method": "GET",
+            "url": "{{notificationUrl}}/api/notifications/my/unread-count",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Review + AI",
+      "item": [
+        {
+          "name": "1. Viết đánh giá 5 sao",
+          "request": {
+            "method": "POST",
+            "url": "{{reviewUrl}}/api/reviews",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"productId\": 1, \"rating\": 5, \"title\": \"Xu\\u1ea5t s\\u1eafc\", \"comment\": \"Camera 48MP ProRes c\\u1ef1c \\u0111\\u1eb9p, chip A18 Pro m\\u1ea1nh m\\u1ebd, pin 2 ng\\u00e0y!\"}"
+            }
+          }
+        },
+        {
+          "name": "2. AI Sentiment",
+          "request": {
+            "method": "GET",
+            "url": "{{reviewUrl}}/api/reviews/1/sentiment",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        },
+        {
+          "name": "3. AI Summary sản phẩm",
+          "request": {
+            "method": "GET",
+            "url": "{{reviewUrl}}/api/reviews/product/1/ai-summary",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Search + Elasticsearch + AI",
+      "item": [
+        {
+          "name": "1. Index sản phẩm",
+          "request": {
+            "method": "POST",
+            "url": "{{searchUrl}}/api/search/index",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"id\": 1, \"name\": \"iPhone 16 Pro Max\", \"description\": \"iPhone 16 Pro Max 256GB camera 48MP\", \"categoryName\": \"\\u0110i\\u1ec7n tho\\u1ea1i\", \"brand\": \"Apple\", \"minPrice\": 34990000, \"status\": \"ACTIVE\"}"
+            }
+          }
+        },
+        {
+          "name": "2. Search suggest",
+          "request": {
+            "method": "GET",
+            "url": "{{searchUrl}}/api/search/suggest?q=iPh&size=5"
+          }
+        },
+        {
+          "name": "3. AI Semantic search",
+          "request": {
+            "method": "GET",
+            "url": "{{searchUrl}}/api/search/ai?q=điện thoại chụp hình đẹp dưới 30 triệu&page=0&size=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Flash Sale",
+      "item": [
+        {
+          "name": "1. Tạo flash sale",
+          "request": {
+            "method": "POST",
+            "url": "{{flashSaleUrl}}/api/flash-sales",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Flash Sale iPhone\", \"productId\": 1, \"originalPrice\": 34990000, \"salePrice\": 24990000, \"totalSlots\": 10, \"startTime\": \"2026-03-18T00:00:00Z\", \"endTime\": \"2026-03-19T23:59:59Z\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Analytics (Kafka)",
+      "item": [
+        {
+          "name": "1. Xem events (Kafka auto)",
+          "request": {
+            "method": "GET",
+            "url": "{{analyticsUrl}}/api/analytics/events?page=0&size=10",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Recommendation AI",
+      "item": [
+        {
+          "name": "1. Ghi activity",
+          "request": {
+            "method": "POST",
+            "url": "{{recommendationUrl}}/api/recommendations/activity",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"userId\": 1, \"activityType\": \"PURCHASE\", \"productId\": 1, \"productName\": \"iPhone 16 Pro Max\", \"categoryName\": \"\\u0110i\\u1ec7n tho\\u1ea1i\"}"
+            }
+          }
+        },
+        {
+          "name": "2. Lấy gợi ý AI",
+          "request": {
+            "method": "GET",
+            "url": "{{recommendationUrl}}/api/recommendations?userId=1&count=5"
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

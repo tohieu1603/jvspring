@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.Optional;
 
 @Repository
@@ -31,4 +32,16 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             Pageable pageable);
 
     boolean existsByIdempotencyKey(String idempotencyKey);
+
+    /**
+     * Returns true when the user has at least one order for the given product
+     * in one of the supplied terminal statuses (e.g. DELIVERED, CONFIRMED).
+     * Used by review-service to verify purchase eligibility.
+     */
+    @Query("SELECT COUNT(o) > 0 FROM Order o JOIN o.items i " +
+           "WHERE o.userId = :userId AND i.productId = :productId AND o.status IN :statuses")
+    boolean existsByUserIdAndProductIdAndStatusIn(
+            @Param("userId") Long userId,
+            @Param("productId") Long productId,
+            @Param("statuses") Collection<OrderStatus> statuses);
 }

@@ -54,6 +54,14 @@ public class UserJpaEntity {
     @Column(name = "last_login")
     private Instant lastLogin;
 
+    /**
+     * Incremented to invalidate ALL active JWTs for this user (nuclear option).
+     * JWT claims carry this version; if mismatch, token is rejected.
+     */
+    @Builder.Default
+    @Column(name = "token_version", nullable = false)
+    private Integer tokenVersion = 1;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
         name = "user_roles",

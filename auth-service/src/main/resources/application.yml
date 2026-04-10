@@ -2,6 +2,13 @@ spring:
   application:
     name: auth-service
 
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+
   datasource:
     url: jdbc:h2:mem:authdb
     driver-class-name: org.h2.Driver
@@ -31,8 +38,8 @@ server:
 
 # JWT Configuration
 jwt:
-  secret: mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm
-  expiration: 3600000 # 1 hour in milliseconds
+  secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
+  expiration: 900000 # 15 minutes in milliseconds (reduced from 1h to shrink attack window)
   refresh-expiration: 604800000 # 7 days in milliseconds
 
 # Swagger/OpenAPI Configuration

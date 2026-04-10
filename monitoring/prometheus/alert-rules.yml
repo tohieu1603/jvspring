@@ -1,0 +1,231 @@
+groups:
+  - name: service_availability
+    interval: 30s
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Service {{ $labels.job }} is down"
+          description: "{{ $labels.job }} on {{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: ServiceRestartLoop
+        expr: changes(process_start_time_seconds[10m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service {{ $labels.job }} is restarting repeatedly"
+          description: "{{ $labels.job }} on {{ $labels.instance }} has restarted more than 3 times in 10 minutes."
+
+  - name: response_time
+    interval: 30s
+    rules:
+      - alert: HighResponseTimeP95
+        expr: |
+          histogram_quantile(0.95,
+            sum(rate(http_server_requests_seconds_bucket{status!~"5.."}[5m])) by (job, le)
+          ) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High p95 response time on {{ $labels.job }}"
+          description: "{{ $labels.job }} p95 response time is {{ $value | humanizeDuration }}, exceeding 2s threshold."
+
+      - alert: HighResponseTimeP99
+        expr: |
+          histogram_quantile(0.99,
+            sum(rate(http_server_requests_seconds_bucket[5m])) by (job, le)
+          ) > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High p99 response time on {{ $labels.job }}"
+          description: "{{ $labels.job }} p99 response time is {{ $value | humanizeDuration }}, exceeding 5s threshold."
+
+  - name: error_rate
+    interval: 30s
+    rules:
+      - alert: HighErrorRate5xx
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) by (job)
+            /
+            sum(rate(http_server_requests_seconds_count[5m])) by (job)
+          ) * 100 > 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate on {{ $labels.job }}"
+          description: "{{ $labels.job }} 5xx error rate is {{ $value | humanize }}%, exceeding 5% threshold."
+
+      - alert: HighErrorRate4xx
+        expr: |
+          (
+            sum(rate(http_server_requests_seconds_count{status=~"4.."}[5m])) by (job)
+            /
+            sum(rate(http_server_requests_seconds_count[5m])) by (job)
+          ) * 100 > 20
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High 4xx error rate on {{ $labels.job }}"
+          description: "{{ $labels.job }} 4xx error rate is {{ $value | humanize }}%, exceeding 20% threshold."
+
+  - name: system_resources
+    interval: 30s
+    rules:
+      - alert: HighCPUUsage
+        expr: system_cpu_usage > 0.80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} on {{ $labels.instance }} CPU usage is {{ $value | humanizePercentage }}, exceeding 80% threshold."
+
+      - alert: CriticalCPUUsage
+        expr: system_cpu_usage > 0.95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical CPU usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} on {{ $labels.instance }} CPU usage is {{ $value | humanizePercentage }}, exceeding 95% threshold."
+
+      - alert: HighJVMMemoryUsage
+        expr: |
+          (
+            sum(jvm_memory_used_bytes{area="heap"}) by (job)
+            /
+            sum(jvm_memory_max_bytes{area="heap"}) by (job)
+          ) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High JVM heap memory usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} heap memory usage is {{ $value | humanize }}%, exceeding 85% threshold."
+
+      - alert: CriticalJVMMemoryUsage
+        expr: |
+          (
+            sum(jvm_memory_used_bytes{area="heap"}) by (job)
+            /
+            sum(jvm_memory_max_bytes{area="heap"}) by (job)
+          ) * 100 > 95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical JVM heap memory on {{ $labels.job }}"
+          description: "{{ $labels.job }} heap memory usage is {{ $value | humanize }}%, approaching OOM."
+
+      - alert: LowDiskSpace
+        expr: |
+          (
+            node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"}
+            /
+            node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}
+          ) * 100 < 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Disk space on {{ $labels.instance }} is {{ $value | humanize }}% free, below 10% threshold."
+
+  - name: database_connections
+    interval: 30s
+    rules:
+      - alert: DatabaseConnectionPoolExhausted
+        expr: |
+          hikaricp_connections_active / hikaricp_connections_max > 0.90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DB connection pool nearly exhausted on {{ $labels.job }}"
+          description: "{{ $labels.job }} HikariCP pool usage is {{ $value | humanizePercentage }} of max connections."
+
+      - alert: DatabaseConnectionPoolHighUsage
+        expr: |
+          hikaricp_connections_active / hikaricp_connections_max > 0.75
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DB connection pool high usage on {{ $labels.job }}"
+          description: "{{ $labels.job }} HikariCP pool usage is {{ $value | humanizePercentage }} of max connections."
+
+      - alert: DatabaseConnectionTimeout
+        expr: increase(hikaricp_connections_timeout_total[5m]) > 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "DB connection timeouts on {{ $labels.job }}"
+          description: "{{ $labels.job }} has {{ $value }} connection timeouts in the last 5 minutes."
+
+  - name: kafka_consumer
+    interval: 30s
+    rules:
+      - alert: KafkaConsumerLagHigh
+        expr: kafka_consumer_fetch_manager_records_lag_max > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka consumer lag on {{ $labels.job }}"
+          description: "{{ $labels.job }} Kafka consumer lag is {{ $value }} records, exceeding 1000 threshold."
+
+      - alert: KafkaConsumerLagCritical
+        expr: kafka_consumer_fetch_manager_records_lag_max > 10000
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Critical Kafka consumer lag on {{ $labels.job }}"
+          description: "{{ $labels.job }} Kafka consumer lag is {{ $value }} records, exceeding 10000 threshold."
+
+      - alert: KafkaConsumerGroupInactive
+        expr: |
+          sum(rate(kafka_consumer_fetch_manager_records_consumed_total[5m])) by (job) == 0
+          and
+          kafka_consumer_fetch_manager_records_lag_max > 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka consumer group inactive on {{ $labels.job }}"
+          description: "{{ $labels.job }} consumer group has stopped consuming but lag > 0."
+
+  - name: jvm_gc
+    interval: 30s
+    rules:
+      - alert: HighGCPauseTime
+        expr: |
+          rate(jvm_gc_pause_seconds_sum[5m])
+          /
+          rate(jvm_gc_pause_seconds_count[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High GC pause time on {{ $labels.job }}"
+          description: "{{ $labels.job }} average GC pause is {{ $value | humanizeDuration }}, exceeding 1s."
+
+      - alert: FrequentGCPauses
+        expr: rate(jvm_gc_pause_seconds_count[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Frequent GC pauses on {{ $labels.job }}"
+          description: "{{ $labels.job }} is experiencing {{ $value | humanize }} GC pauses/sec."

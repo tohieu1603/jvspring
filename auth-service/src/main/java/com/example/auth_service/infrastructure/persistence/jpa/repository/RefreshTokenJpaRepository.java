@@ -30,4 +30,6 @@ public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenJpa
     void revokeAllTokensForUser(@Param("userId") Long userId, @Param("now") Instant now);
 
     void deleteByUserId(Long userId);
+
+    List<RefreshTokenJpaEntity> findByFamily(String family);
 }

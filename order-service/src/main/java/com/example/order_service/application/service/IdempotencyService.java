@@ -17,15 +17,45 @@ import java.util.Optional;
 @Slf4j
 public class IdempotencyService {
 
+    /** After this many minutes a PROCESSING record is considered stalled and can be retried. */
+    private static final int PROCESSING_TIMEOUT_MINUTES = 5;
+
     private final IdempotencyRepository idempotencyRepository;
 
     @Value("${order.idempotency-key-ttl-minutes:30}")
     private int ttlMinutes;
 
-    @Transactional(readOnly = true)
+    /**
+     * Finds a non-expired idempotency record by key.
+     *
+     * <p>If the record exists with status "PROCESSING" and was started more than
+     * {@value #PROCESSING_TIMEOUT_MINUTES} minutes ago, it is considered stalled:
+     * its status is reset to "FAILED" and an empty Optional is returned so the caller
+     * can retry the operation.
+     */
+    @Transactional
     public Optional<IdempotencyRecord> findByKey(String key) {
         return idempotencyRepository.findById(key)
-                .filter(record -> !record.isExpired());
+                .filter(record -> !record.isExpired())
+                .map(record -> {
+                    // Detect stalled PROCESSING records and allow retry
+                    if ("PROCESSING".equals(record.getStatus())
+                            && record.getProcessingStartedAt() != null
+                            && record.getProcessingStartedAt()
+                                    .isBefore(LocalDateTime.now().minusMinutes(PROCESSING_TIMEOUT_MINUTES))) {
+
+                        log.warn("Idempotency record {} has been PROCESSING for more than {} minutes; "
+                                + "marking as FAILED to allow retry", key, PROCESSING_TIMEOUT_MINUTES);
+                        record.setStatus("FAILED");
+                        record.setResponseBody("Timed out after " + PROCESSING_TIMEOUT_MINUTES + " minutes");
+                        idempotencyRepository.save(record);
+                        // Return empty so the caller treats this as a missing record and retries
+                        return null;
+                    }
+                    return record;
+                })
+                // filter(null) removes the null placeholder added above
+                .filter(java.util.Objects::nonNull);
     }
 
     @Transactional
@@ -35,6 +65,8 @@ public class IdempotencyService {
                 .orderId(orderId)
                 .status(status)
                 .expiresAt(LocalDateTime.now().plusMinutes(ttlMinutes))
+                // Track when PROCESSING began so we can detect timeouts
+                .processingStartedAt("PROCESSING".equals(status) ? LocalDateTime.now() : null)
                 .build();
 
         return idempotencyRepository.save(record);
@@ -46,6 +78,10 @@ public class IdempotencyService {
             record.setOrderId(orderId);
             record.setStatus(status);
             record.setResponseBody(responseBody);
+            // Reset processingStartedAt when the record leaves PROCESSING
+            if (!"PROCESSING".equals(status)) {
+                record.setProcessingStartedAt(null);
+            }
             idempotencyRepository.save(record);
         });
     }

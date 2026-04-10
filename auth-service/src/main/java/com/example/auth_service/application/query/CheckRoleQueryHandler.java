@@ -1,5 +1,6 @@
 package com.example.auth_service.application.query;
 
+import com.example.auth_service.application.common.QueryHandler;
 import com.example.auth_service.domain.model.user.User;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
 import com.example.auth_service.domain.model.role.Role;
@@ -16,7 +17,7 @@ import java.util.List;
  */
 @Service
 @Transactional(readOnly = true)
-public class CheckRoleQueryHandler {
+public class CheckRoleQueryHandler implements QueryHandler<CheckRoleQuery, Boolean> {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -32,7 +33,8 @@ public class CheckRoleQueryHandler {
         this.authenticationService = authenticationService;
     }
 
-    public boolean handle(CheckRoleQuery query) {
+    @Override
+    public Boolean handle(CheckRoleQuery query) {
         // Find user
         User user = userRepository.findByIdWithRoles(UserId.of(query.getUserId()))
             .orElseThrow(() -> new IllegalArgumentException("User not found"));

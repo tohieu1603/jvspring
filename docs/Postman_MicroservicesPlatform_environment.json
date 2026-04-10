@@ -1,0 +1,73 @@
+{
+  "name": "Microservices Local",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "catalogUrl",
+      "value": "http://localhost:8083"
+    },
+    {
+      "key": "inventoryUrl",
+      "value": "http://localhost:8084"
+    },
+    {
+      "key": "cartUrl",
+      "value": "http://localhost:8085"
+    },
+    {
+      "key": "orderUrl",
+      "value": "http://localhost:8086"
+    },
+    {
+      "key": "paymentUrl",
+      "value": "http://localhost:8088"
+    },
+    {
+      "key": "notificationUrl",
+      "value": "http://localhost:8089"
+    },
+    {
+      "key": "reviewUrl",
+      "value": "http://localhost:8090"
+    },
+    {
+      "key": "searchUrl",
+      "value": "http://localhost:8093"
+    },
+    {
+      "key": "flashSaleUrl",
+      "value": "http://localhost:8095"
+    },
+    {
+      "key": "analyticsUrl",
+      "value": "http://localhost:8096"
+    },
+    {
+      "key": "recommendationUrl",
+      "value": "http://localhost:8097"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "userToken",
+      "value": ""
+    },
+    {
+      "key": "productId",
+      "value": "1"
+    },
+    {
+      "key": "paymentId",
+      "value": "1"
+    }
+  ]
+}

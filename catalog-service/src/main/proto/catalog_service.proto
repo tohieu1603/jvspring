@@ -1,0 +1,41 @@
+syntax = "proto3";
+package catalog;
+option java_package = "com.example.catalog_service.grpc";
+option java_multiple_files = true;
+
+service CatalogGrpcService {
+  rpc GetVariant (GetVariantRequest) returns (VariantResponse);
+  rpc GetProduct (GetProductRequest) returns (ProductResponse);
+}
+
+message GetVariantRequest {
+  int64 variant_id = 1;
+}
+
+message VariantResponse {
+  int64 id = 1;
+  int64 product_id = 2;
+  string product_name = 3;
+  string sku = 4;
+  double price = 5;
+  double sale_price = 6;
+  int32 qty = 7;
+  string img = 8;
+  string status = 9;
+  repeated VariantAttr attrs = 10;
+}
+
+message VariantAttr {
+  string attr_name = 1;
+  string val = 2;
+}
+
+message GetProductRequest {
+  int64 product_id = 1;
+}
+
+message ProductResponse {
+  int64 id = 1;
+  string name = 2;
+  string status = 3;
+}

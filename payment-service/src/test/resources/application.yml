@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+
+jwt:
+  secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
+
+# SePay stub values required to satisfy @Value injection in SepayQrService during context load
+sepay:
+  bank-code: TCB
+  bank-account: "123456789"
+  account-name: TEST_ACCOUNT
+  qr-base-url: https://qr.sepay.vn/img

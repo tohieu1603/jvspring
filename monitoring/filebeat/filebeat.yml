@@ -1,0 +1,85 @@
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      hints.enabled: true
+      hints.default_config:
+        type: container
+        paths:
+          - /var/lib/docker/containers/${data.container.id}/*.log
+      templates:
+        # Spring Boot application logs
+        - condition:
+            contains:
+              docker.container.labels.app: "spring-boot"
+          config:
+            - type: container
+              paths:
+                - /var/lib/docker/containers/${data.container.id}/*.log
+              multiline.type: pattern
+              multiline.pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+              multiline.negate: true
+              multiline.match: after
+              processors:
+                - add_fields:
+                    target: log
+                    fields:
+                      type: spring-boot
+
+# Fallback: collect all container logs
+filebeat.inputs:
+  - type: container
+    paths:
+      - /var/lib/docker/containers/*/*.log
+    processors:
+      - add_docker_metadata:
+          host: "unix:///var/run/docker.sock"
+
+# Output to Elasticsearch
+output.elasticsearch:
+  hosts: ["elasticsearch-logs:9200"]
+  index: "filebeat-%{[agent.version]}-%{+yyyy.MM.dd}"
+  template.name: "filebeat"
+  template.pattern: "filebeat-*"
+  template.settings:
+    index.number_of_shards: 1
+    index.number_of_replicas: 0
+
+# Kibana setup
+setup.kibana:
+  host: "kibana:5601"
+  retry.enabled: true
+  retry.interval: 10s
+  retry.maximum: 10
+
+# Dashboards auto-setup
+setup.dashboards.enabled: true
+
+# ILM - Index Lifecycle Management
+setup.ilm.enabled: auto
+setup.ilm.rollover_alias: "filebeat"
+setup.ilm.pattern: "{now/d}-000001"
+
+# Processors applied to all events
+processors:
+  - add_host_metadata:
+      when.not.contains.tags: forwarded
+  - add_cloud_metadata: ~
+  - add_docker_metadata: ~
+  - decode_json_fields:
+      fields: ["message"]
+      target: "json"
+      overwrite_keys: false
+      add_error_key: true
+
+# Logging
+logging.level: warning
+logging.to_files: false
+logging.metrics.enabled: false
+
+# Performance tuning
+queue.mem:
+  events: 4096
+  flush.min_events: 512
+  flush.timeout: 5s
+
+bulk_max_size: 1024

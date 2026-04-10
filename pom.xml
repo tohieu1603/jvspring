@@ -24,8 +24,21 @@
         <module>eureka-server</module>
         <module>api-gateway</module>
         <module>auth-service</module>
-        <module>category-service</module>
-        <module>product-service</module>
+        <module>catalog-service</module>
+        <module>inventory-service</module>
+        <module>cart-service</module>
+        <module>order-service</module>
+        <module>user-profile-service</module>
+        <module>payment-service</module>
+        <module>notification-service</module>
+        <module>review-service</module>
+        <module>voucher-service</module>
+        <module>shipping-service</module>
+        <module>search-service</module>
+        <module>wishlist-service</module>
+        <module>flash-sale-service</module>
+        <module>analytics-service</module>
+        <module>recommendation-service</module>
     </modules>
 
     <properties>

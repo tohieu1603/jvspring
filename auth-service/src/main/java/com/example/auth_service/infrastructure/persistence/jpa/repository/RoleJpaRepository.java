@@ -24,4 +24,7 @@ public interface RoleJpaRepository extends JpaRepository<RoleJpaEntity, Long> {
 
     @Query("SELECT r FROM RoleJpaEntity r LEFT JOIN FETCH r.permissions WHERE r.name = :name")
     Optional<RoleJpaEntity> findByNameWithPermissions(@Param("name") String name);
+
+    @Query("SELECT DISTINCT r FROM RoleJpaEntity r LEFT JOIN FETCH r.permissions")
+    List<RoleJpaEntity> findAllWithPermissions();
 }

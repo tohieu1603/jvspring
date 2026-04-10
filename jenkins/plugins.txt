@@ -1,0 +1,95 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Jenkins Plugins for Microservices Platform CI/CD
+#
+# Format: plugin-id:version  (omit version to get latest compatible)
+# Install command:
+#   docker exec jenkins jenkins-plugin-cli --plugin-file /usr/share/jenkins/ref/plugins.txt
+# Or place this file at /usr/share/jenkins/ref/plugins.txt before first boot.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Core / Pipeline ──────────────────────────────────────────────────────────
+workflow-aggregator               # "Pipeline" suite meta-plugin
+pipeline-stage-view               # Classic stage view in job UI
+pipeline-graph-view               # Modern DAG-style pipeline graph
+blueocean                         # Blue Ocean modern UI
+build-timeout                     # Set max build duration
+timestamper                       # Add timestamps to console output
+ansicolor                         # ANSI color in console log
+ws-cleanup                        # Clean workspace after build
+rebuild                           # Re-run a build with same parameters
+
+# ── SCM / Git ────────────────────────────────────────────────────────────────
+git                               # Git SCM plugin
+github                            # GitHub integration
+github-branch-source              # Multibranch pipelines from GitHub
+gitlab-plugin                     # GitLab integration (optional)
+bitbucket                         # Bitbucket integration (optional)
+
+# ── Build Tools ──────────────────────────────────────────────────────────────
+maven-plugin                      # Maven build support
+gradle                            # Gradle build support (optional)
+jdk-tool                          # JDK installer
+
+# ── Docker ───────────────────────────────────────────────────────────────────
+docker-plugin                     # Docker build & publish
+docker-workflow                   # docker.build(), docker.withRegistry() in Pipeline
+docker-commons                    # Shared Docker utilities
+
+# ── Kubernetes ───────────────────────────────────────────────────────────────
+kubernetes                        # Run agents as K8s pods
+kubernetes-cli                    # kubectl in pipelines
+kubernetes-credentials            # K8s credentials management
+
+# ── Code Quality ─────────────────────────────────────────────────────────────
+sonar                             # SonarQube scanner integration
+jacoco                            # JaCoCo code coverage reports
+checkstyle                        # Checkstyle report publisher
+pmd                               # PMD static analysis
+warnings-ng                       # Unified warnings/static analysis aggregator
+htmlpublisher                     # Publish arbitrary HTML reports
+
+# ── Testing ──────────────────────────────────────────────────────────────────
+junit                             # JUnit test result publisher
+test-results-analyzer             # Test trend charts
+xunit                             # xUnit test publisher
+performance                       # Performance/load test results
+
+# ── Credentials & Security ───────────────────────────────────────────────────
+credentials                       # Core credentials management
+credentials-binding               # Bind credentials to env vars
+ssh-credentials                   # SSH private key credentials
+plain-credentials                 # Username/password & secret text
+role-strategy                     # Role-based access control
+matrix-auth                       # Matrix authorization strategy
+ldap                              # LDAP authentication (optional)
+owasp-markup-formatter            # Safe HTML in descriptions
+
+# ── Notifications ────────────────────────────────────────────────────────────
+slack                             # Slack notifications
+email-ext                         # Extended email notifications
+mailer                            # Basic email
+build-monitor-plugin              # Wall-board build status monitor
+
+# ── UI / UX ──────────────────────────────────────────────────────────────────
+dashboard-view                    # Dashboard with multiple views
+build-name-setter                 # Custom build display names
+description-setter                # Set build descriptions from log
+locale                            # Force Jenkins UI locale
+
+# ── Configuration as Code ────────────────────────────────────────────────────
+configuration-as-code             # JCasC – configure Jenkins via YAML
+configuration-as-code-support     # JCasC support library
+job-dsl                           # Generate jobs from Groovy DSL scripts
+
+# ── Utilities ────────────────────────────────────────────────────────────────
+parameterized-trigger             # Trigger downstream jobs with params
+build-user-vars-plugin            # Expose build-triggering user as env vars
+environment-injector              # Inject env vars from file/properties
+lockable-resources                # Resource locking (e.g., staging env)
+throttle-concurrents              # Limit concurrent builds
+copyartifact                      # Copy artifacts between jobs
+artifact-manager-s3               # Store artifacts in S3 (optional)
+
+# ── Multibranch / GitOps ─────────────────────────────────────────────────────
+multibranch-scan-webhook-trigger  # Trigger multibranch scan via webhook
+basic-branch-build-strategies     # Branch build strategy configuration

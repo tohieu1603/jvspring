@@ -7,8 +7,7 @@
 #   ./start.sh              - Start all services
 #   ./start.sh db           - Start only databases (Docker)
 #   ./start.sh auth         - Start auth-service only
-#   ./start.sh category     - Start category-service only
-#   ./start.sh product      - Start product-service only
+#   ./start.sh catalog      - Start catalog-service only
 #   ./start.sh gateway      - Start api-gateway only
 #   ./start.sh eureka       - Start eureka-server only
 #   ./start.sh stop         - Stop all Docker containers
@@ -83,13 +82,13 @@ start_databases() {
     print_header "Starting Databases (Docker)"
     cd "$PROJECT_DIR"
 
-    docker-compose up -d auth-db product-db category-db redis pgadmin
+    docker-compose up -d auth-db catalog-db redis pgadmin
 
     echo "Waiting for databases to be ready..."
     sleep 5
 
     # Check PostgreSQL containers
-    for db in auth-db product-db category-db; do
+    for db in auth-db catalog-db; do
         if docker ps | grep -q $db; then
             print_success "$db is running"
         else
@@ -105,8 +104,7 @@ start_databases() {
     echo ""
     echo "Database ports:"
     echo "  - auth-db:      localhost:5432"
-    echo "  - product-db:   localhost:5434"
-    echo "  - category-db:  localhost:5435"
+    echo "  - catalog-db:   localhost:5434"
     echo "  - redis:        localhost:6379"
     echo "  - pgadmin:      localhost:5050 (admin@admin.com / admin)"
 }
@@ -151,23 +149,14 @@ start_auth_service() {
     echo "  - Swagger: http://localhost:8081/swagger-ui.html"
 }
 
-start_category_service() {
-    print_header "Starting Category Service (Port 8082, gRPC 9082)"
-    cd "$PROJECT_DIR/category-service"
+start_catalog_service() {
+    print_header "Starting Catalog Service (Port 8083, gRPC 9083)"
+    cd "$PROJECT_DIR/catalog-service"
     mvn spring-boot:run -DskipTests &
     sleep 5
-    print_success "Category Service starting at http://localhost:8082"
-    echo "  - Swagger: http://localhost:8082/swagger-ui.html"
-    echo "  - gRPC:    localhost:9082"
-}
-
-start_product_service() {
-    print_header "Starting Product Service (Port 8083)"
-    cd "$PROJECT_DIR/product-service"
-    mvn spring-boot:run -DskipTests &
-    sleep 5
-    print_success "Product Service starting at http://localhost:8083"
+    print_success "Catalog Service starting at http://localhost:8083"
     echo "  - Swagger: http://localhost:8083/swagger-ui.html"
+    echo "  - gRPC:    localhost:9083"
 }
 
 start_gateway() {
@@ -184,8 +173,7 @@ stop_all() {
     # Stop Java processes
     pkill -f "spring-boot:run" 2>/dev/null || true
     pkill -f "auth-service" 2>/dev/null || true
-    pkill -f "category-service" 2>/dev/null || true
-    pkill -f "product-service" 2>/dev/null || true
+    pkill -f "catalog-service" 2>/dev/null || true
     pkill -f "api-gateway" 2>/dev/null || true
     pkill -f "eureka-server" 2>/dev/null || true
     print_success "Java services stopped"
@@ -212,7 +200,7 @@ show_status() {
 
     echo ""
     echo "Java processes:"
-    ps aux | grep -E "(spring-boot|auth-service|category-service|product-service|api-gateway|eureka)" | grep -v grep || echo "  No Java services running"
+    ps aux | grep -E "(spring-boot|auth-service|catalog-service|api-gateway|eureka)" | grep -v grep || echo "  No Java services running"
 }
 
 show_logs() {
@@ -235,15 +223,10 @@ case "${1:-all}" in
         check_maven
         start_auth_service
         ;;
-    category)
+    catalog)
         check_java
         check_maven
-        start_category_service
-        ;;
-    product)
-        check_java
-        check_maven
-        start_product_service
+        start_catalog_service
         ;;
     gateway)
         check_java
@@ -295,10 +278,7 @@ case "${1:-all}" in
         start_auth_service
         sleep 5
 
-        start_category_service
-        sleep 5
-
-        start_product_service
+        start_catalog_service
         sleep 5
 
         start_gateway
@@ -309,24 +289,22 @@ case "${1:-all}" in
         echo "Endpoints:"
         echo "  - API Gateway:        http://localhost:8080/swagger-ui.html"
         echo "  - Auth Service:       http://localhost:8081/swagger-ui.html"
-        echo "  - Category Service:   http://localhost:8082/swagger-ui.html"
-        echo "  - Product Service:    http://localhost:8083/swagger-ui.html"
+        echo "  - Catalog Service:    http://localhost:8083/swagger-ui.html"
         echo "  - PgAdmin:            http://localhost:5050"
         echo ""
         echo "gRPC Ports:"
-        echo "  - Category gRPC:      localhost:9082"
+        echo "  - Catalog gRPC:       localhost:9083"
         echo ""
         echo "To stop all services: ./start.sh stop"
         ;;
     *)
-        echo "Usage: $0 {all|db|auth|category|product|gateway|eureka|build|stop|clean|status|logs}"
+        echo "Usage: $0 {all|db|auth|catalog|gateway|eureka|build|stop|clean|status|logs}"
         echo ""
         echo "Commands:"
         echo "  all       - Start all services (default)"
         echo "  db        - Start only databases (Docker)"
         echo "  auth      - Start auth-service only"
-        echo "  category  - Start category-service only"
-        echo "  product   - Start product-service only"
+        echo "  catalog   - Start catalog-service only"
         echo "  gateway   - Start api-gateway only"
         echo "  eureka    - Start eureka-server only"
         echo "  build     - Build all modules"

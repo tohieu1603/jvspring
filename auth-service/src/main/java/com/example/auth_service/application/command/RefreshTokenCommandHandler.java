@@ -8,6 +8,7 @@ import com.example.auth_service.domain.repository.UserRepository;
 import com.example.auth_service.domain.repository.RefreshTokenRepository;
 import com.example.auth_service.domain.service.TokenDomainService;
 import com.example.auth_service.infrastructure.security.JwtTokenProvider;
+import com.example.auth_service.application.common.CommandHandler;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Orchestrates token refresh use case
  */
 @Service
-public class RefreshTokenCommandHandler {
+public class RefreshTokenCommandHandler implements CommandHandler<RefreshTokenCommand, AuthResponseDTO> {
 
     private final UserRepository userRepository;
     private final RefreshTokenRepository tokenRepository;
@@ -39,6 +40,7 @@ public class RefreshTokenCommandHandler {
         this.jwtTokenProvider = jwtTokenProvider;
     }
 
+    @Override
     @Transactional
     public AuthResponseDTO handle(RefreshTokenCommand command) {
         // 1. Find refresh token
@@ -46,31 +48,29 @@ public class RefreshTokenCommandHandler {
             TokenValue.of(command.getRefreshToken())
         ).orElseThrow(() -> new IllegalArgumentException("Invalid refresh token"));
 
-        // 2. Verify token validity
-        oldToken.verifyValidity();
-
-        // 3. Find user
+        // 2. Find user
         User user = userRepository.findById(oldToken.getUserId())
             .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        // 4. Validate account is active
+        // 3. Validate account is active
         if (!user.isActive()) {
             throw new IllegalArgumentException("User account is not active");
         }
 
-        // 5. Rotate token (revoke old, create new)
+        // 4. Rotate token — includes reuse detection + family revocation
         RefreshToken newToken = tokenDomainService.rotateRefreshToken(
             oldToken,
-            refreshTokenExpiryDays
+            refreshTokenExpiryDays,
+            tokenRepository
         );
 
-        tokenRepository.save(oldToken);  // Save revoked token
+        tokenRepository.save(oldToken);  // Save revoked old token
         newToken = tokenRepository.save(newToken);  // Save new token
 
-        // 6. Generate new JWT access token
+        // 5. Generate new JWT access token
         String accessToken = jwtTokenProvider.generateToken(user);
 
-        // 7. Build response
+        // 6. Build response
         return AuthResponseDTO.builder()
             .accessToken(accessToken)
             .refreshToken(newToken.getTokenValue().getValue())

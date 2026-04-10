@@ -1,10 +1,13 @@
 package com.example.auth_service.application.command;
 
+import com.example.auth_service.application.common.Command;
+import com.example.auth_service.application.dto.AuthResponseDTO;
+
 /**
  * Command for user registration (Write operation)
  * Represents the intent to create a new user
  */
-public class RegisterUserCommand {
+public class RegisterUserCommand implements Command<AuthResponseDTO> {
 
     private final String username;
     private final String email;

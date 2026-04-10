@@ -14,8 +14,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST Controller for Authentication
- * Clean design: delegates to Application Services
+ * REST Controller for Authentication.
+ * Clean design: delegates to Application Services.
  */
 @RestController
 @RequestMapping("/api/auth")
@@ -45,13 +45,8 @@ public class AuthenticationController {
             request.getFirstName(),
             request.getLastName()
         );
-
-        AuthResponseDTO response = authService.register(command);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "User registered successfully",
-            response
-        ));
+        return ResponseEntity.ok(ApiResponse.success("User registered successfully",
+            authService.register(command)));
     }
 
     @PostMapping("/login")
@@ -59,17 +54,9 @@ public class AuthenticationController {
     public ResponseEntity<ApiResponse<AuthResponseDTO>> login(
         @Valid @RequestBody LoginRequest request
     ) {
-        LoginCommand command = new LoginCommand(
-            request.getUsername(),
-            request.getPassword()
-        );
-
-        AuthResponseDTO response = authService.login(command);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "Login successful",
-            response
-        ));
+        LoginCommand command = new LoginCommand(request.getUsername(), request.getPassword());
+        return ResponseEntity.ok(ApiResponse.success("Login successful",
+            authService.login(command)));
     }
 
     @PostMapping("/refresh")
@@ -78,69 +65,92 @@ public class AuthenticationController {
         @Valid @RequestBody RefreshTokenRequest request
     ) {
         RefreshTokenCommand command = new RefreshTokenCommand(request.getRefreshToken());
-
-        AuthResponseDTO response = authService.refreshToken(command);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "Token refreshed successfully",
-            response
-        ));
+        return ResponseEntity.ok(ApiResponse.success("Token refreshed successfully",
+            authService.refreshToken(command)));
     }
 
+    /**
+     * Logout — revokes the refresh token in DB and immediately blacklists the
+     * access token in Redis + DB so it cannot be reused for its remaining lifetime.
+     * The access token is read from the Authorization header when present.
+     */
     @PostMapping("/logout")
-    @Operation(summary = "Logout user (revoke refresh token)")
+    @Operation(summary = "Logout user (revoke refresh token and blacklist access token)")
     public ResponseEntity<ApiResponse<Void>> logout(
-        @Valid @RequestBody RefreshTokenRequest request
+        @Valid @RequestBody RefreshTokenRequest request,
+        @RequestHeader(value = "Authorization", required = false) String authorizationHeader
     ) {
-        LogoutCommand command = new LogoutCommand(request.getRefreshToken());
+        // Extract raw JWT from "Bearer <token>" header if provided
+        String accessToken = null;
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            accessToken = authorizationHeader.substring(7);
+        }
 
+        LogoutCommand command = new LogoutCommand(request.getRefreshToken(), accessToken);
         authService.logout(command);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "Logout successful",
-            null
-        ));
+        return ResponseEntity.ok(ApiResponse.success("Logout successful", null));
     }
 
+    /**
+     * Existing simple validate endpoint — checks signature + expiry only.
+     * Kept for backward compatibility with existing callers.
+     */
     @GetMapping("/validate")
-    @Operation(summary = "Validate JWT token")
+    @Operation(summary = "Validate JWT token (signature + expiry only)")
     public ResponseEntity<ApiResponse<Boolean>> validateToken(
         @RequestParam String token
     ) {
         boolean isValid = userQueryService.validateToken(token);
+        return ResponseEntity.ok(ApiResponse.success("Token validation result", isValid));
+    }
 
+    /**
+     * Full 4-layer token validation for inter-service calls:
+     *  1. Signature valid  2. Not expired  3. Not blacklisted  4. tokenVersion matches
+     */
+    @PostMapping("/validate-token")
+    @Operation(summary = "Full revocation-aware token validation (for inter-service use)")
+    public ResponseEntity<ApiResponse<TokenValidationResponse>> validateTokenFull(
+        @Valid @RequestBody TokenValidationRequest request
+    ) {
+        TokenValidationResponse result = userQueryService.validateTokenFull(request.getToken());
+        String message = result.isValid() ? "Token is valid" : "Token is invalid: " + result.getReason();
+        return ResponseEntity.ok(ApiResponse.success(message, result));
+    }
+
+    /**
+     * Revoke ALL active tokens for a user (nuclear option).
+     * Restricted to ADMIN role or the user themselves.
+     */
+    @PostMapping("/revoke-all")
+    @PreAuthorize("hasRole('ADMIN') or #request.userId == authentication.principal.userId")
+    @Operation(summary = "Revoke all tokens for a user (admin or self)")
+    public ResponseEntity<ApiResponse<Void>> revokeAllTokens(
+        @Valid @RequestBody RevokeAllTokensRequest request
+    ) {
+        RevokeAllUserTokensCommand command = new RevokeAllUserTokensCommand(
+            request.getUserId(),
+            request.getReason()
+        );
+        authService.revokeAllUserTokens(command);
         return ResponseEntity.ok(ApiResponse.success(
-            "Token validation result",
-            isValid
-        ));
+            "All tokens revoked for user " + request.getUserId(), null));
     }
 
     @GetMapping("/user/{userId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER') or #userId == authentication.principal.userId")
     @Operation(summary = "Get user by ID")
-    public ResponseEntity<ApiResponse<UserDTO>> getUserById(
-        @PathVariable Long userId
-    ) {
-        UserDTO user = userQueryService.getUserById(userId);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "User retrieved successfully",
-            user
-        ));
+    public ResponseEntity<ApiResponse<UserDTO>> getUserById(@PathVariable Long userId) {
+        return ResponseEntity.ok(ApiResponse.success("User retrieved successfully",
+            userQueryService.getUserById(userId)));
     }
 
     @GetMapping("/user")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(summary = "Get user by username")
-    public ResponseEntity<ApiResponse<UserDTO>> getUserByUsername(
-        @RequestParam String username
-    ) {
-        UserDTO user = userQueryService.getUserByUsername(username);
-
-        return ResponseEntity.ok(ApiResponse.success(
-            "User retrieved successfully",
-            user
-        ));
+    public ResponseEntity<ApiResponse<UserDTO>> getUserByUsername(@RequestParam String username) {
+        return ResponseEntity.ok(ApiResponse.success("User retrieved successfully",
+            userQueryService.getUserByUsername(username)));
     }
 
     @GetMapping("/check-permission")
@@ -151,11 +161,9 @@ public class AuthenticationController {
         @RequestParam String permission
     ) {
         boolean hasPermission = userQueryService.checkPermission(userId, permission);
-
         return ResponseEntity.ok(ApiResponse.success(
             hasPermission ? "User has permission" : "User does not have permission",
-            hasPermission
-        ));
+            hasPermission));
     }
 
     @GetMapping("/check-role")
@@ -166,10 +174,8 @@ public class AuthenticationController {
         @RequestParam String role
     ) {
         boolean hasRole = userQueryService.checkRole(userId, role);
-
         return ResponseEntity.ok(ApiResponse.success(
             hasRole ? "User has role" : "User does not have role",
-            hasRole
-        ));
+            hasRole));
     }
 }

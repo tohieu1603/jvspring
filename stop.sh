@@ -14,7 +14,7 @@ NC='\033[0m'
 echo -e "${RED}=== Stopping All Services ===${NC}"
 
 # Kill Java processes by PID files
-for service in auth-service category-service product-service api-gateway eureka-server; do
+for service in auth-service catalog-service api-gateway eureka-server; do
     PID_FILE="$LOG_DIR/$service.pid"
     if [ -f "$PID_FILE" ]; then
         PID=$(cat "$PID_FILE")
@@ -29,8 +29,7 @@ done
 # Kill any remaining spring-boot processes
 pkill -f "spring-boot:run" 2>/dev/null || true
 pkill -f "auth-service" 2>/dev/null || true
-pkill -f "category-service" 2>/dev/null || true
-pkill -f "product-service" 2>/dev/null || true
+pkill -f "catalog-service" 2>/dev/null || true
 pkill -f "api-gateway" 2>/dev/null || true
 pkill -f "eureka-server" 2>/dev/null || true
 

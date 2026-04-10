@@ -1,0 +1,122 @@
+name: CD – Deploy to Staging
+
+on:
+  push:
+    branches: [develop]
+
+concurrency:
+  group: cd-staging
+  cancel-in-progress: false   # never abort an in-flight deploy
+
+env:
+  K8S_NAMESPACE: microservices-staging
+  IMAGE_PREFIX: microservices
+
+jobs:
+  # ────────────────────────────────────────────────────────────
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.microservices.internal
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Compute image tag
+        id: tag
+        run: echo "IMAGE_TAG=$(git rev-parse --short HEAD)" >> $GITHUB_OUTPUT
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.29.0'
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.KUBECONFIG_STAGING }}" | base64 -d > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+
+      - name: Verify cluster connectivity
+        run: kubectl cluster-info --request-timeout=10s
+
+      - name: Apply namespace and config
+        run: |
+          kubectl apply -f k8s/namespace.yml
+          kubectl apply -f k8s/config/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Deploy infrastructure
+        run: |
+          kubectl apply -f k8s/infra/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Deploy services
+        run: |
+          kubectl apply -f k8s/services/ -n ${{ env.K8S_NAMESPACE }}
+
+      - name: Update image tags
+        env:
+          TAG: ${{ steps.tag.outputs.IMAGE_TAG }}
+        run: |
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            echo "Updating image for ${svc} -> ${IMAGE_PREFIX}/${svc}:${TAG}"
+            kubectl set image deployment/${svc} \
+              ${svc}=${IMAGE_PREFIX}/${svc}:${TAG} \
+              -n ${{ env.K8S_NAMESPACE }} || true
+          done
+
+      - name: Wait for rollout
+        run: |
+          SERVICES=(
+            auth-service catalog-service inventory-service cart-service
+            order-service user-profile-service payment-service notification-service
+            review-service voucher-service shipping-service search-service
+            wishlist-service flash-sale-service analytics-service recommendation-service
+            api-gateway eureka-server
+          )
+          for svc in "${SERVICES[@]}"; do
+            echo "Waiting for ${svc}..."
+            kubectl rollout status deployment/${svc} \
+              --timeout=5m -n ${{ env.K8S_NAMESPACE }}
+          done
+
+      - name: Run smoke tests
+        run: |
+          # Basic health-check against the staging API gateway
+          GATEWAY_URL="https://staging.microservices.internal"
+          curl -fsS --retry 5 --retry-delay 5 "${GATEWAY_URL}/actuator/health" | \
+            grep -q '"status":"UP"' && echo "Health check passed" || \
+            (echo "Health check FAILED" && exit 1)
+
+      - name: Notify Slack – success
+        if: success()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "channel": "#ci-cd",
+              "text": ":rocket: *Staging deploy succeeded* — `${{ github.ref_name }}` @ `${{ steps.tag.outputs.IMAGE_TAG }}` — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify Slack – failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: |
+            {
+              "channel": "#ci-cd",
+              "text": ":x: *Staging deploy FAILED* — `${{ github.ref_name }}` @ `${{ steps.tag.outputs.IMAGE_TAG }}` — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View run>"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
