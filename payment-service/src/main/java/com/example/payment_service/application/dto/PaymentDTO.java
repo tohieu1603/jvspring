@@ -27,6 +27,9 @@ public class PaymentDTO {
     private final String accountName;
     private final String transferContent;
 
+    // MoMo / e-wallet redirect URL
+    private final String payUrl;
+
     /** Client-supplied idempotency key (echoed back so callers can verify dedup). */
     private final String idempotencyKey;
 
@@ -53,6 +56,7 @@ public class PaymentDTO {
         this.bankAccount = b.bankAccount;
         this.accountName = b.accountName;
         this.transferContent = b.transferContent;
+        this.payUrl = b.payUrl;
         this.idempotencyKey = b.idempotencyKey;
         this.refundAmount = b.refundAmount;
     }
@@ -76,6 +80,7 @@ public class PaymentDTO {
     public String getBankAccount() { return bankAccount; }
     public String getAccountName() { return accountName; }
     public String getTransferContent() { return transferContent; }
+    public String getPayUrl() { return payUrl; }
     public String getIdempotencyKey() { return idempotencyKey; }
     public BigDecimal getRefundAmount() { return refundAmount; }
 
@@ -101,6 +106,7 @@ public class PaymentDTO {
         private String bankAccount;
         private String accountName;
         private String transferContent;
+        private String payUrl;
         private String idempotencyKey;
         private BigDecimal refundAmount;
 
@@ -123,6 +129,7 @@ public class PaymentDTO {
         public Builder bankAccount(String bankAccount) { this.bankAccount = bankAccount; return this; }
         public Builder accountName(String accountName) { this.accountName = accountName; return this; }
         public Builder transferContent(String transferContent) { this.transferContent = transferContent; return this; }
+        public Builder payUrl(String payUrl) { this.payUrl = payUrl; return this; }
         public Builder idempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; return this; }
         public Builder refundAmount(BigDecimal refundAmount) { this.refundAmount = refundAmount; return this; }
         public PaymentDTO build() { return new PaymentDTO(this); }

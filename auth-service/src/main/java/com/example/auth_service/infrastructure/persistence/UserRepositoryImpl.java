@@ -1,5 +1,7 @@
 package com.example.auth_service.infrastructure.persistence;
 
+import java.util.List;
+
 import com.example.auth_service.domain.model.user.User;
 import com.example.auth_service.domain.model.user.valueobject.Email;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
@@ -10,6 +12,7 @@ import com.example.auth_service.infrastructure.persistence.jpa.entity.UserJpaEnt
 import com.example.auth_service.infrastructure.persistence.jpa.repository.RoleJpaRepository;
 import com.example.auth_service.infrastructure.persistence.jpa.repository.UserJpaRepository;
 import com.example.auth_service.infrastructure.persistence.mapper.UserMapper;
+
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,21 +77,21 @@ public class UserRepositoryImpl implements UserRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<User> findById(UserId userId) {
-        return jpaRepository.findById(userId.getValue())
+        return jpaRepository.findByIdWithRoles(userId.getValue())
             .map(mapper::toDomain);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<User> findByUsername(Username username) {
-        return jpaRepository.findByUsername(username.getValue())
+        return jpaRepository.findByUsernameWithRoles(username.getValue())
             .map(mapper::toDomain);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<User> findByEmail(Email email) {
-        return jpaRepository.findByEmail(email.getValue())
+        return jpaRepository.findByEmailWithRoles(email.getValue())
             .map(mapper::toDomain);
     }
 
@@ -124,5 +127,22 @@ public class UserRepositoryImpl implements UserRepository {
     public Optional<User> findByUsernameWithRoles(Username username) {
         return jpaRepository.findByUsernameWithRoles(username.getValue())
             .map(mapper::toDomain);
+    }
+
+    @Override
+    public List<User> findAfterCursor(Long cursor, int limit) {
+        Long actualCursor = (cursor == null) ? 0L : cursor;
+        
+        // Step 1: Fetch only IDs with limit to avoid in-memory pagination warnings when using JOIN FETCH
+        List<Long> ids = jpaRepository.findIdsAfterCursor(actualCursor, org.springframework.data.domain.PageRequest.of(0, limit + 1));
+        
+        if (ids.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        
+        // Step 2: Fetch entities with relationships based on IDs. It keeps the ORDER BY id ASC.
+        return jpaRepository.findAllByIdInWithRoles(ids).stream()
+            .map(mapper::toDomain)
+            .collect(Collectors.toList());
     }
 }

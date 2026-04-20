@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**", "/h2-console/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/shipments/tracking/**").permitAll()
+                // Internal service-to-service (payment → auto-create shipment)
+                .requestMatchers(HttpMethod.POST, "/api/shipments/internal").permitAll()
                 // Admin-only endpoints
                 .requestMatchers(HttpMethod.POST, "/api/shipments").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/shipments/**").hasRole("ADMIN")

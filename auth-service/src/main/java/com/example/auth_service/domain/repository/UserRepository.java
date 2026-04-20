@@ -1,11 +1,12 @@
 package com.example.auth_service.domain.repository;
 
+import java.util.List;
+import java.util.Optional;
+
 import com.example.auth_service.domain.model.user.User;
 import com.example.auth_service.domain.model.user.valueobject.Email;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
 import com.example.auth_service.domain.model.user.valueobject.Username;
-
-import java.util.Optional;
 
 /**
  * Domain Repository Interface for User Aggregate
@@ -57,4 +58,14 @@ public interface UserRepository {
      * Find user by username with roles loaded (for authentication)
      */
     Optional<User> findByUsernameWithRoles(Username username);
+
+    /**
+     * Cursor pagination: fetch users with id > cursor, ordered by id ASC.
+     * Returns at most {@code limit + 1} items so the caller can detect hasNext.
+     *
+     * @param cursor last seen id; use 0 for the first page
+     * @param limit  max items to return
+     * @return list of up to {@code limit + 1} users
+     */
+    List<User> findAfterCursor(Long cursor, int limit);
 }

@@ -9,6 +9,7 @@ import com.example.catalog_service.infrastructure.persistence.jpa.repository.Pro
 import com.example.catalog_service.infrastructure.persistence.mapper.ProductMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
@@ -86,5 +87,20 @@ public class ProductRepositoryImpl implements ProductRepository {
     public Optional<Product> findByIdWithLock(ProductId id) {
         return jpaRepository.findByIdWithLock(id.value())
             .map(mapper::toDomain);
+    }
+
+    @Override
+    public List<Product> findActiveAfterCursor(Long cursor, int limit) {
+        // 2-step query tránh N+1 trên variants collection:
+        // Step 1: lấy IDs paginated (SQL-side pagination, không JOIN FETCH)
+        long safeCursor = cursor != null ? cursor : 0L;
+        List<Long> ids = jpaRepository.findActiveIdsAfterCursor(safeCursor, PageRequest.ofSize(limit + 1));
+
+        if (ids.isEmpty()) return List.of();
+
+        // Step 2: JOIN FETCH variants theo IDs (không Pageable → JOIN FETCH an toàn)
+        return jpaRepository.findAllByIdsWithVariants(ids).stream()
+            .map(mapper::toDomain)
+            .toList();
     }
 }

@@ -1,13 +1,13 @@
 package com.example.auth_service.domain.service;
 
+import java.util.List;
+
 import com.example.auth_service.domain.model.token.RefreshToken;
 import com.example.auth_service.domain.model.token.valueobject.RevokedReason;
 import com.example.auth_service.domain.model.token.valueobject.TokenFamily;
 import com.example.auth_service.domain.model.user.User;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
 import com.example.auth_service.domain.repository.RefreshTokenRepository;
-
-import java.util.List;
 
 /**
  * Domain Service for Token Management Business Logic.

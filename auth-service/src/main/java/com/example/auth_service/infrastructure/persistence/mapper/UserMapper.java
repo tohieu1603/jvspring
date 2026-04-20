@@ -1,14 +1,20 @@
 package com.example.auth_service.infrastructure.persistence.mapper;
 
-import com.example.auth_service.domain.model.user.User;
-import com.example.auth_service.domain.model.user.valueobject.*;
-import com.example.auth_service.domain.model.role.valueobject.RoleId;
-import com.example.auth_service.infrastructure.persistence.jpa.entity.UserJpaEntity;
-import com.example.auth_service.infrastructure.persistence.jpa.entity.RoleJpaEntity;
-import org.springframework.stereotype.Component;
-
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
+import com.example.auth_service.domain.model.role.valueobject.RoleId;
+import com.example.auth_service.domain.model.user.User;
+import com.example.auth_service.domain.model.user.valueobject.AccountStatus;
+import com.example.auth_service.domain.model.user.valueobject.Email;
+import com.example.auth_service.domain.model.user.valueobject.Password;
+import com.example.auth_service.domain.model.user.valueobject.PersonName;
+import com.example.auth_service.domain.model.user.valueobject.UserId;
+import com.example.auth_service.domain.model.user.valueobject.Username;
+import com.example.auth_service.infrastructure.persistence.jpa.entity.RoleJpaEntity;
+import com.example.auth_service.infrastructure.persistence.jpa.entity.UserJpaEntity;
 
 /**
  * Mapper between Domain User and JPA UserEntity

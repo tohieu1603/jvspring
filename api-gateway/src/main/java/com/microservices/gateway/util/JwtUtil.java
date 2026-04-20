@@ -32,8 +32,10 @@ public class JwtUtil {
     }
 
     public String extractUserId(String token) {
+        // userId được lưu trong JWT là Long/Integer — convert sang String để forward qua header
         Claims claims = extractAllClaims(token);
-        return claims.get("userId", String.class);
+        Object userId = claims.get("userId");
+        return userId != null ? userId.toString() : null;
     }
 
     /**

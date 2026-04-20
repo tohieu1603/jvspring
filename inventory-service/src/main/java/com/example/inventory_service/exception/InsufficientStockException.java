@@ -9,4 +9,8 @@ public class InsufficientStockException extends BusinessException {
             String.format("Insufficient stock for product %d: available=%d, requested=%d",
                 productId, available, requested));
     }
+
+    public InsufficientStockException(String message) {
+        super(ErrorCode.INSUFFICIENT_STOCK, message);
+    }
 }

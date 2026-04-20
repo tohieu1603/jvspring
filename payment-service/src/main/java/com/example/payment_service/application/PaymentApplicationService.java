@@ -14,7 +14,10 @@ import com.example.payment_service.infrastructure.event.PaymentCompletedEvent;
 import com.example.payment_service.infrastructure.event.PaymentEventPublisher;
 import com.example.payment_service.infrastructure.persistence.PaymentJpaEntity;
 import com.example.payment_service.infrastructure.persistence.PaymentJpaRepository;
+import com.example.payment_service.infrastructure.momo.MomoPayUrlService;
+import com.example.payment_service.infrastructure.order.OrderServiceClient;
 import com.example.payment_service.infrastructure.sepay.SepayQrService;
+import com.example.payment_service.infrastructure.shipping.ShippingServiceClient;
 import com.microservices.common.dto.PageResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,13 +38,22 @@ public class PaymentApplicationService {
     private final PaymentJpaRepository paymentRepository;
     private final PaymentEventPublisher eventPublisher;
     private final SepayQrService sepayQrService;
+    private final MomoPayUrlService momoPayUrlService;
+    private final ShippingServiceClient shippingServiceClient;
+    private final OrderServiceClient orderServiceClient;
 
     public PaymentApplicationService(PaymentJpaRepository paymentRepository,
                                       PaymentEventPublisher eventPublisher,
-                                      SepayQrService sepayQrService) {
+                                      SepayQrService sepayQrService,
+                                      MomoPayUrlService momoPayUrlService,
+                                      ShippingServiceClient shippingServiceClient,
+                                      OrderServiceClient orderServiceClient) {
         this.paymentRepository = paymentRepository;
         this.eventPublisher = eventPublisher;
         this.sepayQrService = sepayQrService;
+        this.momoPayUrlService = momoPayUrlService;
+        this.shippingServiceClient = shippingServiceClient;
+        this.orderServiceClient = orderServiceClient;
     }
 
     /**
@@ -105,7 +117,7 @@ public class PaymentApplicationService {
         log.debug("Initiated payment {} for order {} userId {}", saved.getId(), req.getOrderId(), userId);
 
         PaymentDTO dto = toDTO(saved);
-        // For BANK_TRANSFER payments generate a SePay VietQR code
+        // BANK_TRANSFER → SePay VietQR
         if ("BANK_TRANSFER".equals(method.name())) {
             String qrUrl = sepayQrService.generateQrUrl(req.getOrderId(), req.getAmount());
             dto = PaymentDTO.builder()
@@ -122,6 +134,21 @@ public class PaymentApplicationService {
                     .bankAccount(sepayQrService.getBankAccount())
                     .accountName(sepayQrService.getAccountName())
                     .transferContent(req.getOrderId())
+                    .build();
+        }
+        // MOMO → MoMo pay URL
+        else if ("MOMO".equals(method.name())) {
+            String payUrl = momoPayUrlService.generatePayUrl(req.getOrderId(), req.getAmount());
+            dto = PaymentDTO.builder()
+                    .id(saved.getId()).orderId(saved.getOrderId()).userId(saved.getUserId())
+                    .amount(saved.getAmount()).currency(saved.getCurrency()).method(saved.getMethod())
+                    .status(saved.getStatus()).transactionId(saved.getTransactionId())
+                    .gatewayResponse(saved.getGatewayResponse()).paidAt(saved.getPaidAt())
+                    .notes(saved.getNotes()).createdAt(saved.getCreatedAt())
+                    .updatedAt(saved.getUpdatedAt()).version(saved.getVersion())
+                    .idempotencyKey(saved.getIdempotencyKey())
+                    .refundAmount(saved.getRefundAmount())
+                    .payUrl(payUrl)
                     .build();
         }
         return dto;
@@ -186,6 +213,26 @@ public class PaymentApplicationService {
         eventPublisher.publishPaymentCompleted(PaymentCompletedEvent.of(
                 saved.getId(), saved.getOrderId(), saved.getUserId(),
                 saved.getAmount(), saved.getCurrency(), saved.getTransactionId()));
+
+        // Best-effort auto-create shipment (không rollback payment nếu shipping fail).
+        // Lấy full snapshot (address + recipient) từ order — user đã chọn address lúc đặt hàng.
+        try {
+            var snapshot = orderServiceClient.getOrderSnapshot(saved.getOrderId());
+            if (snapshot.isPresent()) {
+                Long shipmentId = shippingServiceClient.createShipmentFromSnapshot(
+                        saved.getOrderId(), saved.getUserId(), snapshot.get(), null);
+                if (shipmentId != null) {
+                    log.info("Auto-created shipment {} for paid order {} recipient={}",
+                            shipmentId, saved.getOrderId(), snapshot.get().recipientName());
+                }
+            } else {
+                log.warn("No order snapshot for {} — skipping auto-shipment", saved.getOrderId());
+            }
+        } catch (Exception ex) {
+            log.warn("Could not auto-create shipment for order {}: {}",
+                    saved.getOrderId(), ex.getMessage());
+        }
+
         return toDTO(saved);
     }
 

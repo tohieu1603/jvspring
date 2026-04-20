@@ -41,11 +41,22 @@ public class ProductServiceClient {
                 Map<String, Object> data = response.containsKey("data")
                     ? (Map<String, Object>) response.get("data") : response;
 
+                // Catalog ProductDTO có priceRange.min (giá thấp nhất trong các variants).
+                // Ưu tiên basePrice/price nếu có, fallback sang priceRange.min.
+                BigDecimal price = BigDecimal.ZERO;
+                if (data.get("basePrice") != null) {
+                    price = new BigDecimal(data.get("basePrice").toString());
+                } else if (data.get("price") != null) {
+                    price = new BigDecimal(data.get("price").toString());
+                } else if (data.get("priceRange") instanceof Map<?, ?> priceRange) {
+                    Object min = priceRange.get("min");
+                    if (min != null) price = new BigDecimal(min.toString());
+                }
+
                 return Optional.of(new ProductResponse(
                         data.get("id") != null ? ((Number) data.get("id")).longValue() : productId,
                         (String) data.get("name"),
-                        data.get("basePrice") != null ? new BigDecimal(data.get("basePrice").toString()) :
-                        data.get("price") != null ? new BigDecimal(data.get("price").toString()) : BigDecimal.ZERO,
+                        price,
                         data.get("status") != null ? "ACTIVE".equals(data.get("status").toString()) : true
                 ));
             }

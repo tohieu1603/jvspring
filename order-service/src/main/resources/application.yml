@@ -53,6 +53,7 @@ services:
   cart-url: ${CART_SERVICE_URL:http://localhost:8085}
   voucher-url: ${VOUCHER_SERVICE_URL:http://localhost:8091}
   payment-url: ${PAYMENT_SERVICE_URL:http://localhost:8088}
+  user-profile-url: ${USER_PROFILE_SERVICE_URL:http://localhost:8087}
 
 # Order Configuration
 order:

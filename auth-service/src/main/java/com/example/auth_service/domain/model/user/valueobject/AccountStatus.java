@@ -8,7 +8,7 @@ import java.time.Instant;
 
 /**
  * Value Object representing User Account Status
- * Encapsulates all account state flags
+ *  all account state flags
  */
 @Getter
 @EqualsAndHashCode

@@ -3,6 +3,7 @@ package com.example.auth_service.application.service;
 import com.example.auth_service.application.dto.UserDTO;
 import com.example.auth_service.application.query.*;
 import com.example.auth_service.interfaces.rest.dto.TokenValidationResponse;
+import com.microservices.common.dto.CursorPage;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ public class UserQueryApplicationService {
     private final CheckRoleQueryHandler checkRoleHandler;
     private final ValidateTokenQueryHandler validateTokenHandler;
     private final ValidateTokenFullQueryHandler validateTokenFullHandler;
+    private final ListUsersCursorQueryHandler listUsersCursorHandler;
 
     public UserQueryApplicationService(
         GetUserByIdQueryHandler getUserByIdHandler,
@@ -27,7 +29,8 @@ public class UserQueryApplicationService {
         CheckPermissionQueryHandler checkPermissionHandler,
         CheckRoleQueryHandler checkRoleHandler,
         ValidateTokenQueryHandler validateTokenHandler,
-        ValidateTokenFullQueryHandler validateTokenFullHandler
+        ValidateTokenFullQueryHandler validateTokenFullHandler,
+        ListUsersCursorQueryHandler listUsersCursorHandler
     ) {
         this.getUserByIdHandler = getUserByIdHandler;
         this.getUserByUsernameHandler = getUserByUsernameHandler;
@@ -35,6 +38,7 @@ public class UserQueryApplicationService {
         this.checkRoleHandler = checkRoleHandler;
         this.validateTokenHandler = validateTokenHandler;
         this.validateTokenFullHandler = validateTokenFullHandler;
+        this.listUsersCursorHandler = listUsersCursorHandler;
     }
 
     public UserDTO getUserById(Long userId) {
@@ -60,5 +64,10 @@ public class UserQueryApplicationService {
     /** Full 4-layer token validation for inter-service calls. */
     public TokenValidationResponse validateTokenFull(String token) {
         return validateTokenFullHandler.handle(new ValidateTokenFullQuery(token));
+    }
+
+    /** Cursor-based pagination of users. */
+    public CursorPage<UserDTO> listUsersByCursor(Long cursor, int size) {
+        return listUsersCursorHandler.handle(new ListUsersCursorQuery(cursor, size));
     }
 }

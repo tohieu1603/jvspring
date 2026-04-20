@@ -35,6 +35,13 @@
 		<springdoc.version>2.7.0</springdoc.version>
 	</properties>
 	<dependencies>
+		<!-- Common Library (shared DTOs, exception, security) -->
+		<dependency>
+			<groupId>com.microservices</groupId>
+			<artifactId>common-lib</artifactId>
+			<version>1.0.0-SNAPSHOT</version>
+		</dependency>
+
 		<!-- Spring Boot Starters -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

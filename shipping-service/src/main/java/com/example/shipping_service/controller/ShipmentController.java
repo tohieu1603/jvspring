@@ -46,6 +46,19 @@ public class ShipmentController {
                 .body(ApiResponse.success("Shipment created", dto));
     }
 
+    /**
+     * Internal (service-to-service) endpoint — không check JWT role.
+     * Dùng bởi payment-service khi payment PAID → auto-create shipment.
+     * Production: nên thêm internal-API-key header.
+     */
+    @PostMapping("/internal")
+    public ResponseEntity<ApiResponse<ShipmentDTO>> createShipmentInternal(
+            @Valid @RequestBody CreateShipmentRequest request) {
+        ShipmentDTO dto = shipmentService.createShipment(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Shipment created (internal)", dto));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ShipmentDTO>> getShipment(
             @PathVariable Long id,

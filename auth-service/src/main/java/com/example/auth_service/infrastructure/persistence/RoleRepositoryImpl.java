@@ -34,14 +34,14 @@ public class RoleRepositoryImpl implements RoleRepository {
     @Override
     @Transactional(readOnly = true)
     public Optional<Role> findById(RoleId roleId) {
-        return jpaRepository.findById(roleId.getValue())
+        return jpaRepository.findByIdWithPermissions(roleId.getValue())
             .map(this::toDomain);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Role> findByName(RoleName roleName) {
-        return jpaRepository.findByName(roleName.getValue())
+        return jpaRepository.findByNameWithPermissions(roleName.getValue())
             .map(this::toDomain);
     }
 
@@ -52,7 +52,7 @@ public class RoleRepositoryImpl implements RoleRepository {
             .map(RoleId::getValue)
             .collect(Collectors.toSet());
 
-        return jpaRepository.findByIdIn(ids).stream()
+        return jpaRepository.findByIdInWithPermissions(ids).stream()
             .map(this::toDomain)
             .collect(Collectors.toList());
     }
@@ -88,7 +88,7 @@ public class RoleRepositoryImpl implements RoleRepository {
     @Override
     @Transactional(readOnly = true)
     public List<Role> findAll() {
-        return jpaRepository.findAll().stream()
+        return jpaRepository.findAllWithPermissions().stream()
             .map(this::toDomain)
             .collect(Collectors.toList());
     }

@@ -1,20 +1,26 @@
 package com.example.auth_service.infrastructure.persistence;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.example.auth_service.domain.model.token.RefreshToken;
-import com.example.auth_service.domain.model.token.valueobject.*;
+import com.example.auth_service.domain.model.token.valueobject.GenerationNumber;
+import com.example.auth_service.domain.model.token.valueobject.RevokedReason;
+import com.example.auth_service.domain.model.token.valueobject.TokenExpiry;
+import com.example.auth_service.domain.model.token.valueobject.TokenFamily;
+import com.example.auth_service.domain.model.token.valueobject.TokenId;
+import com.example.auth_service.domain.model.token.valueobject.TokenValue;
 import com.example.auth_service.domain.model.user.valueobject.UserId;
 import com.example.auth_service.domain.repository.RefreshTokenRepository;
 import com.example.auth_service.infrastructure.persistence.jpa.entity.RefreshTokenJpaEntity;
 import com.example.auth_service.infrastructure.persistence.jpa.entity.UserJpaEntity;
 import com.example.auth_service.infrastructure.persistence.jpa.repository.RefreshTokenJpaRepository;
 import com.example.auth_service.infrastructure.persistence.jpa.repository.UserJpaRepository;
-import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
-import java.util.stream.Collectors;
 
 @Repository
 public class RefreshTokenRepositoryImpl implements RefreshTokenRepository {

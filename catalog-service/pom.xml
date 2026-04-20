@@ -50,6 +50,12 @@
 			<artifactId>common-lib</artifactId>
 		</dependency>
 
+		<!-- Caffeine cache (common-lib dep optional, phải khai báo lại để runtime có) -->
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+
 		<!-- Swagger -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

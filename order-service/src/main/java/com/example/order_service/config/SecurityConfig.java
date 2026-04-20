@@ -29,7 +29,8 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/h2-console/**",
                     "/actuator/**",
-                    "/error"
+                    "/error",
+                    "/api/orders/*/internal"  // service-to-service endpoint (no JWT)
                 ).permitAll()
                 .anyRequest().authenticated()
             )

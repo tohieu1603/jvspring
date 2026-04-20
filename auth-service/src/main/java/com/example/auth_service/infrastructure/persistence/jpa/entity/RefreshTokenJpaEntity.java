@@ -6,7 +6,14 @@ import lombok.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "refresh_tokens")
+@Table(name = "refresh_tokens", indexes = {
+    // Tra cứu danh sách refresh token của 1 user (findByUserId, findValidTokensByUserId)
+    @Index(name = "idx_rt_user_id", columnList = "user_id"),
+    // Phát hiện / thu hồi token cùng family (rotation + reuse detection)
+    @Index(name = "idx_rt_family", columnList = "family"),
+    // Lọc nhanh các token còn hiệu lực (revoked=false AND expiry_date>now)
+    @Index(name = "idx_rt_revoked_expiry", columnList = "revoked,expiry_date")
+})
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,9 +1,8 @@
 package com.example.order_service.exception;
 
-import com.microservices.common.exception.ErrorCode;
-
-import com.example.order_service.domain.OrderStatus;
+import com.example.order_service.domain.model.order.OrderStatus;
 import com.microservices.common.exception.BusinessException;
+import com.microservices.common.exception.ErrorCode;
 
 public class OrderNotCancellableException extends BusinessException {
     public OrderNotCancellableException(Long orderId, OrderStatus currentStatus) {

@@ -18,6 +18,9 @@ import com.example.notification_service.entity.NotificationType;
 import com.example.notification_service.repository.NotificationJpaRepository;
 import com.example.notification_service.exception.NotificationNotFoundException;
 import com.example.notification_service.email.EmailService;
+import com.microservices.common.dto.CursorPage;
+
+import java.util.List;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,6 +87,33 @@ public class NotificationApplicationService {
     public Page<NotificationDTO> getMyNotifications(Long userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         return repository.findByUserId(userId, pageable).map(this::toDTO);
+    }
+
+    /**
+     * Cursor-based pagination — infinite scroll feed (newest first).
+     * Lần đầu gọi: truyền cursor = null hoặc Long.MAX_VALUE → lấy notification mới nhất.
+     * Lần sau: truyền nextCursor từ response trước.
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<NotificationDTO> getMyNotificationsByCursor(Long userId, Long cursor, int size) {
+        int clampedSize = Math.max(1, Math.min(size, 100));
+        long safeCursor = cursor != null ? cursor : Long.MAX_VALUE;
+
+        List<NotificationJpaEntity> fetched = repository.findByUserIdAfterCursor(
+                userId, safeCursor, PageRequest.ofSize(clampedSize + 1));
+
+        boolean hasNext = fetched.size() > clampedSize;
+        List<NotificationJpaEntity> pageItems = hasNext ? fetched.subList(0, clampedSize) : fetched;
+
+        List<NotificationDTO> items = pageItems.stream().map(this::toDTO).toList();
+        Long nextCursor = hasNext ? pageItems.get(pageItems.size() - 1).getId() : null;
+
+        return CursorPage.<NotificationDTO>builder()
+                .items(items)
+                .nextCursor(nextCursor)
+                .hasNext(hasNext)
+                .size(items.size())
+                .build();
     }
 
     @Transactional(readOnly = true)

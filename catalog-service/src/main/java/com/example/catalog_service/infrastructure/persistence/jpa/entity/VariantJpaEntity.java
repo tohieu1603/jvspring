@@ -15,7 +15,9 @@ import java.util.List;
 @Table(name = "variants", indexes = {
     @Index(name = "idx_var_sku", columnList = "sku", unique = true),
     @Index(name = "idx_var_prod", columnList = "prod_id"),
-    @Index(name = "idx_var_status", columnList = "status")
+    @Index(name = "idx_var_status", columnList = "status"),
+    // Lọc hàng sắp hết (findLowStock): WHERE qty <= ? AND status = 'ACTIVE'
+    @Index(name = "idx_var_qty_status", columnList = "qty,status")
 })
 @Getter @Setter
 @NoArgsConstructor @AllArgsConstructor

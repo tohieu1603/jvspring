@@ -17,6 +17,9 @@ message CartItem {
   string product_name = 2;
   int32 quantity = 3;
   double unit_price = 4;
+  int64 variant_id = 5;
+  string variant_sku = 6;
+  string variant_image = 7;
 }
 
 message CartResponse {

@@ -1,7 +1,7 @@
 package com.example.order_service.application.dto;
 
-import com.example.order_service.domain.ReturnRequest.ReturnStatus;
-import com.example.order_service.domain.ReturnRequest.ReturnType;
+import com.example.order_service.domain.model.order.ReturnRequest.ReturnStatus;
+import com.example.order_service.domain.model.order.ReturnRequest.ReturnType;
 import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;

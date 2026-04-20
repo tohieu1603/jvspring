@@ -35,6 +35,7 @@ public class InventoryApplicationService {
 
     private final InventoryJpaRepository inventoryRepository;
     private final StockReservationRecordRepository reservationRecordRepository;
+    private final com.example.inventory_service.infrastructure.redis.StockRedisService stockRedisService;
 
     @Transactional
     public InventoryDTO create(Long productId, String sku, Integer quantity, Integer minStockLevel) {
@@ -123,23 +124,41 @@ public class InventoryApplicationService {
 
     /** Performs the actual reservation after idempotency check passes. */
     private ReservationResult doReserve(String orderId, Map<Long, Integer> requestedQty) {
-        List<InventoryJpaEntity> inventories = inventoryRepository
-            .findByProductIdInWithLock(requestedQty.keySet().stream().toList());
-
-        Map<Long, InventoryJpaEntity> inventoryMap = inventories.stream()
-            .collect(Collectors.toMap(InventoryJpaEntity::getProductId, i -> i));
-
-        // Validate all products exist and have sufficient stock before mutating anything
-        for (Map.Entry<Long, Integer> entry : requestedQty.entrySet()) {
-            InventoryJpaEntity inv = inventoryMap.get(entry.getKey());
-            if (inv == null) {
-                throw new InventoryNotFoundException(entry.getKey());
+        // Attempt atomic reservation via Redis Lua script first
+        int redisResult = stockRedisService.reserveStockAtomically(requestedQty);
+        
+        if (redisResult == -1) {
+            log.info("Redis cache miss for one or more items in order {}. Loading from DB...", orderId);
+            // Cache miss: Load from DB with pessimistic lock to prevent concurrent cache population race
+            List<InventoryJpaEntity> inventories = inventoryRepository
+                .findByProductIdInWithLock(requestedQty.keySet().stream().toList());
+                
+            for (InventoryJpaEntity inv : inventories) {
+                stockRedisService.setStock(inv.getProductId(), inv.getAvailableQuantity());
             }
-            if (!inv.canReserve(entry.getValue())) {
-                throw new InsufficientStockException(
-                    entry.getKey(), inv.getAvailableQuantity(), entry.getValue());
-            }
+            
+            // Retry atomic reservation after cache population
+            redisResult = stockRedisService.reserveStockAtomically(requestedQty);
         }
+
+        if (redisResult == 0) {
+            throw new InsufficientStockException("Insufficient stock for one or more items in order " + orderId);
+        }
+
+        try {
+            List<InventoryJpaEntity> inventories = inventoryRepository
+                .findByProductIdIn(requestedQty.keySet().stream().toList());
+
+            Map<Long, InventoryJpaEntity> inventoryMap = inventories.stream()
+                .collect(Collectors.toMap(InventoryJpaEntity::getProductId, i -> i));
+
+            // Validate all products exist
+            for (Map.Entry<Long, Integer> entry : requestedQty.entrySet()) {
+                InventoryJpaEntity inv = inventoryMap.get(entry.getKey());
+                if (inv == null) {
+                    throw new InventoryNotFoundException(entry.getKey());
+                }
+            }
 
         // Reserve all items and check for low-stock condition after each update
         for (Map.Entry<Long, Integer> entry : requestedQty.entrySet()) {
@@ -159,6 +178,13 @@ public class InventoryApplicationService {
 
         log.info("Stock reserved successfully for order: {}", orderId);
         return ReservationResult.success(orderId);
+        } catch (Exception e) {
+            // Rollback Redis stock if DB persistence fails
+            for (Map.Entry<Long, Integer> entry : requestedQty.entrySet()) {
+                stockRedisService.releaseStock(entry.getKey(), entry.getValue());
+            }
+            throw e;
+        }
     }
 
     /**
@@ -204,6 +230,8 @@ public class InventoryApplicationService {
             if (qty != null) {
                 inv.releaseReservation(qty);
                 inventoryRepository.save(inv);
+                // Also release stock in Redis
+                stockRedisService.releaseStock(inv.getProductId(), qty);
             }
         }
     }
@@ -270,7 +298,12 @@ public class InventoryApplicationService {
             .orElseThrow(() -> new InventoryNotFoundException(productId));
 
         entity.addStock(quantity);
-        return toDTO(inventoryRepository.save(entity));
+        InventoryJpaEntity saved = inventoryRepository.save(entity);
+        
+        // Sync to Redis
+        stockRedisService.setStock(productId, saved.getAvailableQuantity());
+        
+        return toDTO(saved);
     }
 
     @Transactional(readOnly = true)

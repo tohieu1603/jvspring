@@ -35,4 +35,10 @@ public interface ProductRepository {
     void delete(ProductId id);
 
     Optional<Product> findByIdWithLock(ProductId id);
+
+    /**
+     * Cursor pagination: sản phẩm ACTIVE có id &gt; cursor, ordered by id ASC.
+     * Returns at most {@code limit + 1} items để caller detect hasNext.
+     */
+    List<Product> findActiveAfterCursor(Long cursor, int limit);
 }

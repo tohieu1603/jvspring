@@ -169,9 +169,7 @@ public class RefreshToken {
         ));
     }
 
-    /**
-     * Revoke token with default reason (NORMAL — used during standard rotation)
-     */
+     
     public void revoke() {
         revoke(RevokedReason.NORMAL);
     }
@@ -228,13 +226,7 @@ public class RefreshToken {
         this.domainEvents.add(event);
     }
 
-    public List<DomainEvent> getDomainEvents() {
-        return Collections.unmodifiableList(domainEvents);
-    }
-
-    public void clearDomainEvents() {
-        this.domainEvents.clear();
-    }
+   
 
     // ── Custom Exceptions ──
 

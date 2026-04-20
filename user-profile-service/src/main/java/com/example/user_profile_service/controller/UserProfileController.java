@@ -89,4 +89,17 @@ public class UserProfileController {
             @AuthenticationPrincipal AuthenticatedUser user) {
         return ResponseEntity.ok(ApiResponse.success(profileService.getDefaultAddress(user.getUserId())));
     }
+
+    /**
+     * Internal service-to-service endpoint — KHÔNG yêu cầu JWT.
+     * Verify ownership bằng userId query param (order-service đã xác thực user rồi).
+     * Production: nên thêm internal-API-key header hoặc service mesh mTLS.
+     */
+    @GetMapping("/internal/addresses/{id}")
+    @Operation(summary = "Internal: resolve address by id for service-to-service (order → profile)")
+    public ResponseEntity<AddressDTO> getAddressInternal(
+            @PathVariable Long id,
+            @RequestParam Long userId) {
+        return ResponseEntity.ok(profileService.getAddressByIdInternal(userId, id));
+    }
 }

@@ -1,0 +1,525 @@
+Bóc từng đoạn UserRepositoryImpl.save(user)
+Bối cảnh
+User có quan hệ Many-to-Many với Role:
+
+1 user có nhiều role
+User chỉ lưu Set<RoleId> (domain)
+Khi save vào DB → phải có Set<RoleJpaEntity> thật để JPA quản lý bảng trung gian user_roles
+BƯỚC 1: Load Role entities từ DB
+
+Set<Long> roleIds = user.getRoleIds().stream()
+    .map(roleId -> roleId.getValue())
+    .collect(Collectors.toSet());
+Mục đích: Chuyển Set<RoleId> (VO) → Set<Long> (Long raw)
+
+
+Domain: { RoleId(1), RoleId(2), RoleId(3) }
+         ↓ .map(RoleId::getValue)
+Raw:    { 1L, 2L, 3L }
+
+Set<RoleJpaEntity> roleEntities = roleJpaRepository.findByIdIn(roleIds)
+    .stream()
+    .collect(Collectors.toSet());
+Mục đích: Load thực thể Role thật từ DB (không chỉ ID).
+
+
+DB: SELECT * FROM roles WHERE id IN (1, 2, 3)
+  ↓
+Set<RoleJpaEntity> = [ RoleJpaEntity(id=1, name=ADMIN),
+                       RoleJpaEntity(id=2, name=MANAGER),
+                       RoleJpaEntity(id=3, name=USER) ]
+Tại sao phải load? JPA quản lý Many-to-Many qua managed entity reference, không thể truyền ID trực tiếp.
+
+BƯỚC 2: Phân biệt INSERT/UPDATE
+
+UserJpaEntity entity;
+
+if (user.getId() == null) {
+    // TRƯỜNG HỢP A: User mới → INSERT
+} else {
+    // TRƯỜNG HỢP B: User cũ → UPDATE
+}
+Giống logic của RefreshToken:
+
+id == null → chưa save → INSERT
+id != null → đã save → UPDATE
+TRƯỜNG HỢP A — INSERT (User mới)
+
+entity = mapper.toJpaEntity(user, roleEntities);
+Mục đích: Dùng UserMapper build UserJpaEntity từ domain + role entities vừa load.
+
+
+User (Domain)            UserJpaEntity (JPA)
+─────────────           ─────────────────
+Username("john")    →   username="john"
+Email("john@...")   →   email="john@..."
+Password(hash)      →   password="hash"
+PersonName(F,L)     →   firstName="F", lastName="L"
+AccountStatus(...)  →   enabled=true, ...
+Set<RoleId>         →   Set<RoleJpaEntity>  ← cái vừa load
+
+entity = jpaRepository.save(entity);
+Mục đích: Chạy INSERT vào DB. DB sinh id.
+
+
+INSERT INTO users (username, email, password, ...) 
+VALUES ('john', 'john@...', 'hash', ...);
+-- DB sinh id=42
+
+INSERT INTO user_roles (user_id, role_id) VALUES (42, 1), (42, 2), (42, 3);
+-- JPA tự insert vào bảng trung gian
+
+user.setId(UserId.of(entity.getId()));
+Mục đích: Gán id=42 ngược lại domain object, để caller biết id mới.
+
+
+User newUser = User.create(...);
+System.out.println(newUser.getId());  // null
+
+userRepo.save(newUser);
+System.out.println(newUser.getId());  // UserId(42) ← đã được set ngược
+TRƯỜNG HỢP B — UPDATE (User cũ)
+
+entity = jpaRepository.findById(user.getId().getValue())
+    .orElseThrow(() -> new IllegalArgumentException("User not found"));
+Mục đích: Load user entity từ DB. findById trả Optional — nếu không tìm thấy thì quăng exception.
+
+
+SELECT * FROM users WHERE id = 42;
+-- → entity managed by Hibernate
+
+mapper.updateJpaEntity(user, entity, roleEntities);
+Mục đích: Copy tất cả field thay đổi được từ domain sang entity hiện có (không tạo mới).
+
+
+UserMapper.updateJpaEntity():
+    entity.setUsername(user.getUsername().getValue());
+    entity.setEmail(user.getEmail().getValue());
+    entity.setPassword(user.getPassword().getValue());
+    entity.setEnabled(user.getAccountStatus().isEnabled());
+    entity.setRoles(roleEntities);
+    entity.setTokenVersion(user.getTokenVersion());
+    entity.setUpdatedAt(user.getUpdatedAt());
+    // ... các field khác
+
+entity = jpaRepository.save(entity);
+Mục đích: Chạy UPDATE vào DB.
+
+
+UPDATE users SET email = ?, password = ?, ... WHERE id = 42;
+
+-- Nếu roleIds thay đổi:
+DELETE FROM user_roles WHERE user_id = 42;
+INSERT INTO user_roles (user_id, role_id) VALUES (42, ...);
+BƯỚC CUỐI: Chuyển về Domain và trả về
+
+return mapper.toDomain(entity);
+Mục đích: Chuyển UserJpaEntity (đã save) ngược lại User (domain) để trả cho caller.
+
+Sơ đồ tổng thể
+
+userRepo.save(user)
+       │
+       ▼
+Bước 1: Load roleIds → Query DB → Set<RoleJpaEntity>
+       │
+       ▼
+Bước 2: id == null?
+    │
+    ├─ YES (INSERT) ─────────────┐
+    │   mapper.toJpaEntity(user, roleEntities)
+    │   jpaRepository.save(entity)          → INSERT users + user_roles
+    │   user.setId(entity.getId())          → gán id mới vào domain
+    │                                       │
+    └─ NO (UPDATE) ──────────────┐         │
+        jpaRepository.findById() → SELECT   │
+        mapper.updateJpaEntity()            │
+        jpaRepository.save(entity)          → UPDATE users + user_roles
+                                            │
+       ┌────────────────────────────────────┘
+       ▼
+Bước cuối: mapper.toDomain(entity) → trả User (domain)
+Ví dụ luồng thực tế
+Đăng ký user mới
+
+User newUser = User.create(
+    Username.of("john"),
+    Email.of("john@example.com"),
+    Password.createRaw("Pass1234"),
+    PersonName.of("John", "Doe")
+);
+newUser.assignRole(RoleId.of(3L));  // USER role
+
+// newUser.id = null, roleIds = {3}
+
+userRepo.save(newUser);
+// → BƯỚC 1: Load RoleJpaEntity(id=3, name=USER)
+// → BƯỚC 2: id==null → INSERT
+//    - INSERT INTO users ... → id=42
+//    - INSERT INTO user_roles (42, 3)
+//    - newUser.setId(UserId(42))
+// → BƯỚC CUỐI: trả User với id=42
+Admin gán thêm role cho user
+
+User existingUser = userRepo.findByIdWithRoles(UserId.of(42)).get();
+// existingUser.id = 42, roleIds = {3}
+
+existingUser.assignRole(RoleId.of(1L));  // Thêm ADMIN
+// existingUser.roleIds = {3, 1}
+
+userRepo.save(existingUser);
+// → BƯỚC 1: Load RoleJpaEntity(1, ADMIN), RoleJpaEntity(3, USER)
+// → BƯỚC 2: id!=null → UPDATE
+//    - SELECT * FROM users WHERE id=42 → entity
+//    - mapper.updateJpaEntity copy tất cả field + roles
+//    - UPDATE users SET ... WHERE id=42
+//    - DELETE FROM user_roles WHERE user_id=42
+//    - INSERT INTO user_roles (42, 1), (42, 3)
+// → BƯỚC CUỐI: trả User với id=42 và 2 roles
+Bảng tóm tắt vai trò từng đoạn
+Đoạn code	Vai trò
+user.getRoleIds().stream().map(...)	Chuyển VO → Long
+roleJpaRepository.findByIdIn(...)	Load Role entities từ DB
+if (user.getId() == null)	Phân biệt INSERT vs UPDATE
+mapper.toJpaEntity(user, roleEntities)	Build entity MỚI từ domain
+jpaRepository.findById(...)	Load entity CŨ để update
+mapper.updateJpaEntity(...)	Copy field từ domain sang entity cũ
+jpaRepository.save(entity)	Chạy INSERT hoặc UPDATE
+user.setId(...)	Gán id mới vào domain (chỉ khi INSERT)
+mapper.toDomain(entity)	Chuyển ngược về domain để trả
+Bản chất: Load role thật → phân biệt mới/cũ → mapper xử lý conversion → save.
+
+UserRepositoryImpl.java
+Tại sao phải load? JPA quản lý Many-to-Many qua managed entity reference, không thể truyền ID trực tiếp. ? 
+Và tại sao update cần 3 tham số
+Câu hỏi 1: Tại sao phải load Role entity?
+Vì JPA yêu cầu managed entity khi quản lý quan hệ Many-to-Many. Không thể chỉ đưa ID.
+
+Lý do cụ thể
+Xem JPA entity UserJpaEntity:
+
+
+@Entity
+public class UserJpaEntity {
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+        name = "user_roles",
+        joinColumns = @JoinColumn(name = "user_id"),
+        inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
+    private Set<RoleJpaEntity> roles;  // ← JPA yêu cầu ENTITY, không phải Long
+}
+Field này kiểu Set<RoleJpaEntity>, không phải Set<Long>. JPA cần object thật để:
+
+Track state (new/managed/detached) để biết có cần INSERT vào user_roles không
+Validate tồn tại: nếu Role id=99 không tồn tại → throw foreign key violation
+Lazy loading sau này: cần entity reference để load khi truy cập
+Alternative: getReference() — không query DB
+Nếu không muốn query SELECT, có thể dùng EntityManager.getReference() — tạo proxy (lazy placeholder):
+
+
+Set<RoleJpaEntity> roleEntities = roleIds.stream()
+    .map(id -> entityManager.getReference(RoleJpaEntity.class, id))
+    .collect(Collectors.toSet());
+// Không query DB, chỉ tạo proxy
+→ Performance tốt hơn vì không SELECT. Nhưng proxy sẽ bị lazy-load khi access → N+1 query nếu không cẩn thận.
+
+Code hiện tại dùng findByIdIn() để load thật — an toàn hơn, trả về object đầy đủ, nhưng thêm 1 SELECT query.
+
+Sơ đồ
+
+Domain có:  Set<RoleId> = { RoleId(1), RoleId(2) }
+                              │
+                              ▼
+                    ❌ Không thể đưa trực tiếp vào JPA
+                    (JPA yêu cầu Set<RoleJpaEntity>)
+                              │
+                              ▼
+                    Cách 1: Load thật (hiện tại)
+                    roleJpaRepo.findByIdIn({1, 2})
+                    → Set<RoleJpaEntity> thật
+                              │
+                              ▼
+                    ✅ Gán vào entity.setRoles(...)
+                              │
+                              ▼
+                    Hibernate UPDATE user_roles table
+Câu hỏi 2: Tại sao updateJpaEntity() cần 3 tham số?
+Read UserMapper.java (lines 86-105)
+3 tham số có vai trò khác nhau
+
+public void updateJpaEntity(
+    User user,                           // ← NGUỒN: lấy data mới
+    UserJpaEntity entity,                // ← ĐÍCH: copy vào (entity managed từ DB)
+    Set<RoleJpaEntity> roleEntities      // ← RELATIONSHIP: role entities đã load
+)
+Tham số	Vai trò	Tại sao cần
+user (Domain)	Source — lấy giá trị mới	Chứa state hiện tại mà caller muốn lưu
+entity (JPA)	Target — copy vào entity đã load	Là entity managed (có id, được Hibernate theo dõi). Khi sửa field → Hibernate auto-UPDATE
+roleEntities	Relationship data	Vì user.getRoleIds() chỉ có Long, không set được vào entity.roles: Set<RoleJpaEntity>
+Tại sao không gộp roleEntities vào 1 trong 2 tham số kia?
+Option 1: Gộp vào user (đưa hẳn Role vào domain)
+
+
+public void updateJpaEntity(User user, UserJpaEntity entity)
+// user chứa Set<Role> thay vì Set<RoleId>
+❌ Vi phạm DDD: Domain không nên chứa full Role object, chỉ ID (cross-aggregate reference).
+
+Option 2: Load roleEntities bên trong mapper
+
+
+public void updateJpaEntity(User user, UserJpaEntity entity) {
+    // Mapper tự gọi roleJpaRepo.findByIdIn(...)
+}
+❌ Mapper không nên gọi Repository: Mapper chỉ chuyển đổi data, không thực hiện I/O.
+
+Option 3: Truyền 3 tham số (hiện tại) ✅
+
+
+public void updateJpaEntity(User user, UserJpaEntity entity, Set<RoleJpaEntity> roleEntities)
+✅ Đúng responsibility:
+
+UserRepositoryImpl lo load role (I/O)
+UserMapper lo conversion (pure function)
+So sánh với toJpaEntity() (INSERT case)
+
+public UserJpaEntity toJpaEntity(User user, Set<RoleJpaEntity> roleEntities) {
+    return UserJpaEntity.builder()  // ← BUILDER tạo entity mới
+        .username(...)
+        .roles(roleEntities)
+        .build();
+}
+
+public void updateJpaEntity(User user, UserJpaEntity entity, Set<RoleJpaEntity> roleEntities) {
+    entity.setUsername(...);         // ← SETTER sửa entity đã có
+    entity.setRoles(roleEntities);
+}
+toJpaEntity()	updateJpaEntity()
+Input	user, roleEntities	user, entity, roleEntities
+Return	UserJpaEntity mới	void (mutate tham số)
+Dùng khi	INSERT	UPDATE
+Cách làm	Builder tạo mới	Setter sửa entity managed
+→ UPDATE cần thêm entity vì phải sửa entity managed từ DB (không tạo object mới).
+
+Tại sao không dùng Option 2 (Mapper tự load)?
+Đây là nguyên tắc Single Responsibility Principle:
+
+
+UserRepositoryImpl  ← Lo I/O (query DB, load entity)
+     │
+     ├─ Gọi roleJpaRepo để load roles
+     │
+     └─ Gọi UserMapper để convert
+              │
+              UserMapper  ← Lo CONVERSION thuần (in = out)
+                - Không query DB
+                - Không có side effect
+                - Dễ test (pure function)
+Nếu Mapper tự load:
+
+Mapper cần inject repository → khó test (phải mock)
+Mapper gọi I/O → không còn là pure function
+Vi phạm SRP
+Giữ mapper pure → dễ unit test, dễ tái sử dụng.
+
+Tóm lại
+Câu 1: Vì sao load Role?
+JPA cần Set<RoleJpaEntity> (entity thật) để quản lý Many-to-Many qua bảng trung gian user_roles. Không thể đưa Set<Long> trực tiếp. Load bằng findByIdIn() hoặc getReference().
+
+Câu 2: Vì sao 3 tham số?
+user = nguồn data
+entity = đích (entity managed để Hibernate track)
+roleEntities = relationship data (không thể infer từ user vì user chỉ chứa RoleId)
+Mapper tách biệt 3 concerns → giữ pure function → dễ test, dễ maintain.
+
+
+1. entity load từ DB là "managed"
+Nghĩa là Hibernate đang theo dõi object này. Khi bạn entity.setEmail(...), Hibernate ghi nhớ: "field email đã đổi". Khi save → nó sinh UPDATE.
+
+
+entity = jpaRepository.findById(42L).get();
+// entity đang MANAGED
+
+entity.setEmail("new@...");
+// Hibernate: "À, field email đã đổi"
+
+entity.setRoles(newRoles);
+// Hibernate: "Field roles đã đổi"
+
+jpaRepository.save(entity);
+// Hibernate: "Sinh UPDATE SQL cho các field đã đổi"
+2. Tại sao phải load trước, không build mới?
+Sai:
+
+
+// KHÔNG LÀM THẾ NÀY
+entity = UserJpaEntity.builder()
+    .id(42L)
+    .email("new@...")
+    ...
+    .build();
+jpaRepository.save(entity);
+Problem: Entity build bằng builder là DETACHED (không managed). Khi save:
+
+Hibernate không biết entity này đã tồn tại hay chưa
+Có thể gọi em.merge() — tạo 1 SELECT phụ + UPDATE → tốn thêm
+Có thể ghi đè field created_at, createdBy nếu quên set
+Đúng (pattern hiện tại):
+
+
+entity = jpaRepository.findById(42L).get();  // Load → MANAGED
+entity.setEmail("new@...");                  // Sửa
+jpaRepository.save(entity);                  // Hibernate biết là UPDATE
+3. So sánh INSERT vs UPDATE trực quan
+
+INSERT (user mới, id = null)              UPDATE (user cũ, id = 42)
+═══════════════════════════               ════════════════════════════
+user.id = null                            user.id = UserId(42)
+     │                                         │
+     ▼                                         ▼
+mapper.toJpaEntity(user, roles)           jpaRepo.findById(42)
+  → BUILDER tạo entity mới                  → Load entity MANAGED từ DB
+     │                                         │
+     ▼                                         ▼
+entity = { id: null, ... }                entity = { id: 42, email: "old", ... }
+     │                                         │
+     ▼                                         ▼
+jpaRepo.save(entity)                      mapper.updateJpaEntity(user, entity, roles)
+  → INSERT → DB sinh id=99                  → Copy field mới vào entity
+     │                                         entity = { id: 42, email: "new", ... }
+     ▼                                         │
+user.setId(UserId(99))                         ▼
+(gán id ngược vào domain)                 jpaRepo.save(entity)
+                                            → UPDATE SQL
+Tóm lại 1 câu
+UPDATE = Load row hiện tại từ DB → sửa field cần thay đổi → save lại → Hibernate tự sinh SQL UPDATE WHERE id = ?.
+
+Tại sao phải load: Để có entity managed mà Hibernate đang theo dõi, chứ không phải tạo object mới rồi ghi đè toàn bộ row.
+
+Còn phần nào bạn chưa rõ? Hỏi cụ thể câu nào trong code tôi giải thích tiếp.
+
+UserRepositoryImpl.java
+Tại sao cần 3 tham số mà
+Hãy nhìn vào từng dòng trong mapper — mỗi dòng cần field từ nguồn nào:
+
+
+public void updateJpaEntity(
+    User user,                        // ← tham số 1
+    UserJpaEntity entity,             // ← tham số 2
+    Set<RoleJpaEntity> roleEntities   // ← tham số 3
+) {
+    entity.setUsername(user.getUsername().getValue());     // cần (1)+(2)
+    entity.setEmail(user.getEmail().getValue());           // cần (1)+(2)
+    entity.setPassword(user.getPassword().getValue());     // cần (1)+(2)
+    entity.setFirstName(user.getPersonName().getFirstName()); // cần (1)+(2)
+    entity.setEnabled(user.getAccountStatus().isEnabled());   // cần (1)+(2)
+    entity.setTokenVersion(user.getTokenVersion());        // cần (1)+(2)
+    entity.setRoles(roleEntities);                         // cần (3)+(2) ← KEY!
+    entity.setUpdatedAt(user.getUpdatedAt());              // cần (1)+(2)
+}
+Vai trò 3 tham số
+Tham số 1: user (nguồn data)
+Dùng để đọc giá trị mới:
+
+
+user.getEmail().getValue()       → lấy email mới
+user.getPassword().getValue()    → lấy password mới
+user.getTokenVersion()           → lấy token version mới
+Tham số 2: entity (đích ghi vào)
+Dùng để ghi giá trị:
+
+
+entity.setEmail(...)             → ghi vào entity
+entity.setPassword(...)          → ghi vào entity
+Tham số 3: roleEntities
+Dùng cho đúng 1 dòng duy nhất:
+
+
+entity.setRoles(roleEntities);   // set Many-to-Many
+Tại sao roleEntities không lấy được từ user?
+Vì User domain chỉ chứa Set<RoleId> (toàn Long), không chứa RoleJpaEntity:
+
+
+user.getRoleIds()  → Set<RoleId> { RoleId(1), RoleId(3) }
+                    ↑ CHỈ LÀ ID, KHÔNG phải JPA entity
+Để set vào entity.setRoles(...), cần Set<RoleJpaEntity> — phải load từ DB trước.
+
+Vấn đề nếu không có tham số 3
+Thử bỏ tham số 3, mapper tự xử:
+
+
+// ❌ Không được — vì sao?
+public void updateJpaEntity(User user, UserJpaEntity entity) {
+    entity.setEmail(...);
+    entity.setRoles( ??? );  // LẤY Ở ĐÂU?
+}
+user.getRoleIds() chỉ có Long. Để convert sang RoleJpaEntity, mapper phải gọi repository → nhưng mapper không nên làm I/O.
+
+Vậy ai nên load?
+RepositoryImpl làm I/O → load role entities → đưa cho mapper.
+
+
+// UserRepositoryImpl
+public User save(User user) {
+    // Tôi (repo) lo load
+    Set<RoleJpaEntity> roleEntities = roleJpaRepo.findByIdIn(...);
+
+    // Mapper chỉ lo copy data, nhận sẵn
+    mapper.updateJpaEntity(user, entity, roleEntities);
+}
+Vì sao chia việc thế?
+Single Responsibility Principle — mỗi class 1 trách nhiệm:
+
+Class	Việc duy nhất
+UserRepositoryImpl	Làm I/O (query DB)
+UserMapper	Convert data (không I/O)
+Nếu mapper cũng gọi DB → nó vừa convert vừa I/O → mất tính đơn lẻ, khó test.
+
+So sánh 2 cách thiết kế
+❌ Cách xấu: Mapper 2 tham số + tự load DB
+
+// UserMapper.java
+@Component
+public class UserMapper {
+    @Autowired RoleJpaRepository roleJpaRepo;  // ← mapper có repo?!
+
+    public void updateJpaEntity(User user, UserJpaEntity entity) {
+        entity.setEmail(user.getEmail().getValue());
+        
+        // Mapper tự load
+        Set<Long> ids = user.getRoleIds().stream().map(...).collect(toSet());
+        Set<RoleJpaEntity> roles = roleJpaRepo.findByIdIn(ids);  // ← I/O trong mapper
+        entity.setRoles(roles);
+    }
+}
+Vấn đề:
+
+Mapper không còn "pure" (có side effect I/O)
+Test phải mock repository
+Không tái sử dụng được (ghép chặt repo)
+✅ Cách hiện tại: Mapper 3 tham số, pure
+
+// UserMapper — pure, không repo
+public void updateJpaEntity(User user, UserJpaEntity entity, Set<RoleJpaEntity> roleEntities) {
+    entity.setEmail(user.getEmail().getValue());
+    entity.setRoles(roleEntities);
+}
+
+// UserRepositoryImpl — load roles rồi đưa mapper
+public User save(User user) {
+    Set<RoleJpaEntity> roles = roleJpaRepo.findByIdIn(...);
+    mapper.updateJpaEntity(user, entity, roles);  // truyền cho mapper
+}
+Ưu điểm:
+
+Mapper pure → test dễ (không cần mock)
+Rõ trách nhiệm
+Reuse được
+Tóm lại 1 câu
+roleEntities là tham số thứ 3 vì:
+
+User domain chỉ có Set<RoleId> (toàn số)
+JPA cần Set<RoleJpaEntity> (object thật)
+Mapper không tự load (vi phạm SRP)
+→ RepositoryImpl load trước, đưa vào mapper
+Nếu User không có Many-to-Many (không có roles), mapper chỉ cần 2 tham số (user, entity) là đủ.

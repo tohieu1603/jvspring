@@ -6,6 +6,7 @@ import com.example.catalog_service.application.query.product.*;
 import com.example.catalog_service.interfaces.rest.dto.CreateProductRequest;
 import com.example.catalog_service.interfaces.rest.dto.UpdateProductRequest;
 import com.microservices.common.dto.ApiResponse;
+import com.microservices.common.dto.CursorPage;
 import com.microservices.common.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -33,6 +34,7 @@ public class ProductController {
     // Query Handlers
     private final GetProductHandler getProductHandler;
     private final ListProductsHandler listProductsHandler;
+    private final ListProductsCursorHandler listProductsCursorHandler;
     private final GetProductsByIdsHandler getProductsByIdsHandler;
 
     @PostMapping
@@ -123,13 +125,26 @@ public class ProductController {
     }
 
     @GetMapping
-    @Operation(summary = "List products")
+    @Operation(summary = "List products (offset paginated)")
     public ResponseEntity<ApiResponse<Page<ProductDTO>>> list(
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         var query = ListProductsQuery.builder().page(page).size(size).build();
         return ResponseEntity.ok(ApiResponse.success(listProductsHandler.handle(query)));
+    }
+
+    /**
+     * Cursor pagination — list product ACTIVE, ordered by id ASC.
+     * Tối ưu cho infinite scroll / load more khi data lớn (>100k products).
+     */
+    @GetMapping("/feed")
+    @Operation(summary = "List products (cursor pagination)")
+    public ResponseEntity<ApiResponse<CursorPage<ProductDTO>>> listByCursor(
+        @RequestParam(required = false) Long cursor,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        return ResponseEntity.ok(ApiResponse.success(listProductsCursorHandler.handle(cursor, size)));
     }
 
     @GetMapping("/cat/{catId}")

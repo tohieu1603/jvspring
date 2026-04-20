@@ -35,6 +35,15 @@ sepay:
   account-name: ${SEPAY_ACCOUNT_NAME:TO TRONG HIEU}
   qr-base-url: https://qr.sepay.vn/img
 
+momo:
+  partner-code: ${MOMO_PARTNER_CODE:MOMO_DEMO}
+  sandbox-base-url: ${MOMO_SANDBOX_URL:https://test-payment.momo.vn/v2/gateway/pay}
+  return-url: ${MOMO_RETURN_URL:http://localhost:3000/payment/momo/return}
+
+services:
+  shipping-url: ${SHIPPING_SERVICE_URL:http://localhost:8092}
+  order-url: ${ORDER_SERVICE_URL:http://localhost:8086}
+
 eureka:
   client:
     service-url:

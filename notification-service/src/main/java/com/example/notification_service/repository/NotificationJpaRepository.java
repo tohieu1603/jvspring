@@ -1,5 +1,7 @@
 package com.example.notification_service.repository;
 
+import java.util.List;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,4 +28,14 @@ public interface NotificationJpaRepository extends JpaRepository<NotificationJpa
     int markAllAsReadByUserId(@Param("userId") Long userId,
                               @Param("readAt") java.time.Instant readAt,
                               @Param("status") String status);
+
+    /**
+     * Cursor pagination theo user — lấy notification có id &lt; cursor (feed mới nhất trước).
+     * Dùng cho infinite scroll trên mobile app.
+     */
+    @Query("SELECT n FROM NotificationJpaEntity n WHERE n.userId = :userId AND n.id < :cursor ORDER BY n.id DESC")
+    List<NotificationJpaEntity> findByUserIdAfterCursor(
+            @Param("userId") Long userId,
+            @Param("cursor") Long cursor,
+            Pageable limit);
 }

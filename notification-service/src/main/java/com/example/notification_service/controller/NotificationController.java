@@ -14,6 +14,7 @@ import com.example.notification_service.dto.NotificationDTO;
 import com.example.notification_service.dto.SendNotificationRequest;
 import com.example.notification_service.service.NotificationApplicationService;
 import com.microservices.common.dto.ApiResponse;
+import com.microservices.common.dto.CursorPage;
 import com.microservices.common.security.AuthenticatedUser;
 
 @RestController
@@ -33,12 +34,27 @@ public class NotificationController {
     }
 
     @GetMapping("/my")
-    @Operation(summary = "Get my notifications (paginated)")
+    @Operation(summary = "Get my notifications (offset paginated)")
     public ResponseEntity<ApiResponse<Page<NotificationDTO>>> getMyNotifications(
             @AuthenticationPrincipal AuthenticatedUser user,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(ApiResponse.success(notificationService.getMyNotifications(user.getUserId(), page, size)));
+    }
+
+    /**
+     * Cursor-based feed (infinite scroll) — tối ưu cho mobile.
+     * Lần đầu gọi: không truyền cursor → lấy notification mới nhất.
+     * Lần sau: truyền nextCursor từ response trước.
+     */
+    @GetMapping("/my/feed")
+    @Operation(summary = "Get my notifications feed (cursor pagination, newest first)")
+    public ResponseEntity<ApiResponse<CursorPage<NotificationDTO>>> getMyFeed(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @RequestParam(required = false) Long cursor,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(ApiResponse.success(
+                notificationService.getMyNotificationsByCursor(user.getUserId(), cursor, size)));
     }
 
     @GetMapping("/my/unread-count")

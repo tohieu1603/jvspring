@@ -1,15 +1,16 @@
 package com.example.auth_service.infrastructure.persistence.jpa.repository;
 
-import com.example.auth_service.infrastructure.persistence.jpa.entity.RefreshTokenJpaEntity;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
+import com.example.auth_service.infrastructure.persistence.jpa.entity.RefreshTokenJpaEntity;
 
 @Repository
 public interface RefreshTokenJpaRepository extends JpaRepository<RefreshTokenJpaEntity, Long> {

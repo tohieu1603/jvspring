@@ -25,7 +25,7 @@ spring:
         - id: auth-service-protected
           uri: http://localhost:8081
           predicates:
-            - Path=/api/auth/user/**,/api/auth/check-**,/api/auth/users/**,/api/auth/me,/api/auth/logout,/api/auth/change-password,/api/auth/revoke-all,/api/auth/validate-token,/api/auth/roles/*/permissions
+            - Path=/api/auth/user/**,/api/auth/check-**,/api/auth/users/**,/api/auth/users,/api/auth/me,/api/auth/logout,/api/auth/change-password,/api/auth/revoke-all,/api/auth/validate-token,/api/auth/roles/*/permissions
           filters:
             - RewritePath=/api/auth/(?<segment>.*), /api/auth/$\{segment}
             - name: JwtAuthenticationFilter

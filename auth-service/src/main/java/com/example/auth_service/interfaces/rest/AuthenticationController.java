@@ -6,6 +6,8 @@ import com.example.auth_service.application.dto.UserDTO;
 import com.example.auth_service.application.service.AuthenticationApplicationService;
 import com.example.auth_service.application.service.UserQueryApplicationService;
 import com.example.auth_service.interfaces.rest.dto.*;
+import com.microservices.common.dto.ApiResponse;
+import com.microservices.common.dto.CursorPage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -151,6 +153,22 @@ public class AuthenticationController {
     public ResponseEntity<ApiResponse<UserDTO>> getUserByUsername(@RequestParam String username) {
         return ResponseEntity.ok(ApiResponse.success("User retrieved successfully",
             userQueryService.getUserByUsername(username)));
+    }
+
+    /**
+     * Cursor-based pagination: list users ordered by id ASC.
+     * Client passes the last seen id as {@code cursor} to fetch the next page.
+     * Response includes {@code nextCursor} which is null on the last page.
+     */
+    @GetMapping("/users")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @Operation(summary = "List users with cursor pagination (admin/manager only)")
+    public ResponseEntity<ApiResponse<CursorPage<UserDTO>>> listUsersByCursor(
+        @RequestParam(required = false) Long cursor,
+        @RequestParam(defaultValue = "20") int size
+    ) {
+        CursorPage<UserDTO> page = userQueryService.listUsersByCursor(cursor, size);
+        return ResponseEntity.ok(ApiResponse.success("Users retrieved", page));
     }
 
     @GetMapping("/check-permission")

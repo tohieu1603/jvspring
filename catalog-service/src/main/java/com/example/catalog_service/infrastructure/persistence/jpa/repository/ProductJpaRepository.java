@@ -45,4 +45,28 @@ public interface ProductJpaRepository extends JpaRepository<ProductJpaEntity, Lo
     Optional<ProductJpaEntity> findByIdWithLock(@Param("id") Long id);
 
     List<ProductJpaEntity> findByIdIn(List<Long> ids);
+
+    /**
+     * Cursor pagination STEP 1 — lấy IDs của page (SQL-side pagination, không JOIN FETCH).
+     * Phải tách 2 bước vì JOIN FETCH + Pageable với collection sẽ gây Hibernate HHH000104
+     * (load all + paginate in memory, phá hiệu năng).
+     */
+    @Query("SELECT p.id FROM ProductJpaEntity p WHERE p.status = 'ACTIVE' AND p.id > :cursor ORDER BY p.id ASC")
+    List<Long> findActiveIdsAfterCursor(@Param("cursor") Long cursor, Pageable limit);
+
+    /**
+     * Cursor pagination STEP 1 (by category).
+     */
+    @Query("SELECT p.id FROM ProductJpaEntity p WHERE p.catId = :catId AND p.status = 'ACTIVE' AND p.id > :cursor ORDER BY p.id ASC")
+    List<Long> findIdsByCatAfterCursor(
+            @Param("catId") Long catId,
+            @Param("cursor") Long cursor,
+            Pageable limit);
+
+    /**
+     * Cursor pagination STEP 2 — load products với variants bằng JOIN FETCH theo IDs đã paginate.
+     * Không có Pageable nên JOIN FETCH an toàn (tránh N+1 khi map sang DTO).
+     */
+    @Query("SELECT DISTINCT p FROM ProductJpaEntity p LEFT JOIN FETCH p.variants WHERE p.id IN :ids ORDER BY p.id ASC")
+    List<ProductJpaEntity> findAllByIdsWithVariants(@Param("ids") List<Long> ids);
 }

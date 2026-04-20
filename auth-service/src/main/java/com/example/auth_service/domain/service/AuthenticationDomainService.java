@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 
 import com.example.auth_service.domain.model.role.Permission;
 import com.example.auth_service.domain.model.role.Role;
+import com.example.auth_service.domain.model.role.valueobject.PermissionId;
 import com.example.auth_service.domain.model.user.User;
 
 /**
@@ -13,6 +14,22 @@ import com.example.auth_service.domain.model.user.User;
  * Handles logic that spans multiple aggregates
  */
 public class AuthenticationDomainService {
+
+
+    public boolean hasPermission(User user, List<Role> userRoles, 
+                              List<Permission> allPermissions, String permissionName) {
+
+    // Collect all permission IDs from user's roles
+    Set<Long> userPermIds = userRoles.stream()
+        .flatMap(role -> role.getPermissionIds().stream())
+        .map(PermissionId::getValue)
+        .collect(Collectors.toSet());
+    
+    // Check if any of the user's permissions match the required permission name
+    return allPermissions.stream()
+        .filter(p -> userPermIds.contains(p.getId().getValue()))
+        .anyMatch(p -> p.getName().getValue().equals(permissionName));
+}
 
     /**
      * Check if user has a specific permission

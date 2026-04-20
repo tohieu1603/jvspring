@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -17,7 +18,14 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "notifications")
+@Table(name = "notifications", indexes = {
+    // Lấy notification của 1 user (findByUserId)
+    @Index(name = "idx_notif_user", columnList = "userId"),
+    // Lọc chưa đọc / đã đọc theo user (findByUserIdAndIsRead)
+    @Index(name = "idx_notif_user_read", columnList = "userId,is_read"),
+    // Lọc theo loại thông báo cho user (findByUserIdAndType)
+    @Index(name = "idx_notif_user_type", columnList = "userId,type")
+})
 @Getter
 @Setter
 @Builder

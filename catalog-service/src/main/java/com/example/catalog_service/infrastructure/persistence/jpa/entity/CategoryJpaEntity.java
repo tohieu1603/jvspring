@@ -6,7 +6,12 @@ import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
-@Table(name = "categories")
+@Table(name = "categories", indexes = {
+    // Lọc danh mục đang hoạt động (findByActiveTrue)
+    @Index(name = "idx_cat_active", columnList = "active"),
+    // Tìm danh mục con theo parent (findByParentId)
+    @Index(name = "idx_cat_parent", columnList = "parent_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor

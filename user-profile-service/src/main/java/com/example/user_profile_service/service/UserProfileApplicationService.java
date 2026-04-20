@@ -123,6 +123,17 @@ public class UserProfileApplicationService {
                 .orElseThrow(() -> new AddressNotFoundException("No default address found for userId: " + userId));
     }
 
+    /**
+     * Internal lookup for service-to-service calls (order-service khi tạo đơn).
+     * Verify ownership bằng userId param để tránh order-service vô tình lấy address của user khác.
+     */
+    @Transactional(readOnly = true)
+    public AddressDTO getAddressByIdInternal(Long userId, Long addressId) {
+        AddressJpaEntity address = addressRepository.findByIdAndUserId(addressId, userId)
+                .orElseThrow(() -> new AddressNotFoundException(addressId));
+        return toAddressDto(address);
+    }
+
     private UserProfileDTO toDto(UserProfileJpaEntity e) {
         return UserProfileDTO.builder()
                 .id(e.getId())

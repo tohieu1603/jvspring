@@ -38,9 +38,9 @@ server:
 
 # JWT Configuration
 jwt:
-  secret: ${JWT_SECRET:mySecretKeyForJWTTokenGenerationThatIsAtLeast256BitsLongForHS256Algorithm}
-  expiration: 900000 # 15 minutes in milliseconds (reduced from 1h to shrink attack window)
-  refresh-expiration: 604800000 # 7 days in milliseconds
+  secret: ${JWT_SECRET}
+  expiration: ${JWT_EXPIRATION:3600000} # 1 hour (dev). Prod: set JWT_EXPIRATION=900000 (15 min)
+  refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000} # 7 days
 
 # Swagger/OpenAPI Configuration
 springdoc:

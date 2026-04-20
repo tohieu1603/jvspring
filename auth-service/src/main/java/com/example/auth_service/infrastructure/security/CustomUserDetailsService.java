@@ -12,7 +12,9 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
@@ -20,11 +22,13 @@ import java.util.stream.Collectors;
 public class CustomUserDetailsService implements UserDetailsService {
 
     private final UserJpaRepository userRepository;
+    private final RolePermissionCacheWarmup rolePermissionCache;
 
     @Override
     @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        UserJpaEntity user = userRepository.findByUsername(username)
+        // Lấy User và Roles trong 1 query duy nhất nhờ JOIN FETCH
+        UserJpaEntity user = userRepository.findByUsernameWithRoles(username)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
         return User.builder()
@@ -41,10 +45,22 @@ public class CustomUserDetailsService implements UserDetailsService {
     private Collection<? extends GrantedAuthority> getAuthorities(UserJpaEntity user) {
         return user.getRoles().stream()
                 .flatMap(role -> {
-                    var authorities = role.getPermissions().stream()
-                            .map(permission -> new SimpleGrantedAuthority(permission.getName()))
-                            .collect(Collectors.toList());
+                    List<GrantedAuthority> authorities = new ArrayList<>();
+                    
+                    // Add Role Authority
                     authorities.add(new SimpleGrantedAuthority(role.getName()));
+                    
+                    // Lấy permission từ Redis Cache
+                    List<String> cachedPermissions = rolePermissionCache.getCachedPermissions(role.getName());
+                    
+                    if (cachedPermissions != null) {
+                        // HIT CACHE: Không cần truy vấn DB
+                        cachedPermissions.forEach(perm -> authorities.add(new SimpleGrantedAuthority(perm)));
+                    } else {
+                        // MISS CACHE: Lấy từ DB (Fallback)
+                        role.getPermissions().forEach(perm -> authorities.add(new SimpleGrantedAuthority(perm.getName())));
+                    }
+                    
                     return authorities.stream();
                 })
                 .collect(Collectors.toSet());

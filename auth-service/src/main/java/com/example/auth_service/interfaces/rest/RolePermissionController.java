@@ -3,7 +3,7 @@ package com.example.auth_service.interfaces.rest;
 import com.example.auth_service.infrastructure.persistence.jpa.entity.PermissionJpaEntity;
 import com.example.auth_service.infrastructure.persistence.jpa.repository.RoleJpaRepository;
 import com.example.auth_service.infrastructure.security.RolePermissionCacheWarmup;
-import com.example.auth_service.interfaces.rest.dto.ApiResponse;
+import com.microservices.common.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
